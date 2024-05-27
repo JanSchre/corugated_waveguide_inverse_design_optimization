@@ -1,3 +1,22 @@
+"""
+This Julia program is designed to simulate a corrugated waveguide using various mathematical and scientific computing libraries.
+
+The program begins by importing necessary libraries: DifferentialEquations for solving differential equations, Plots for data visualization, LinearAlgebra for linear algebra operations, BenchmarkTools for performance benchmarking, DSP for digital signal processing, and FFTW for computing Fast Fourier Transforms.
+
+Global parameters are defined next. 'L' represents the length of the waveguide and 'number_of_gridpoints' is the number of points in the grid for the simulation.
+
+The program then defines a function, but this part is currently commented out. When uncommented, it will create a range of x values, apply a function to each x value to get corresponding y values, and convert these real y values to complex values. This is typically done to prepare data for further complex number computations.
+
+Finally, the program defines functions to compute κ(z) and δ(z), which are likely related to the waveguide's properties. 'kappa_z(z)' represents a Flattop gaussian smooth window function, which is often used in signal processing to reduce the side lobes of the Fourier transform of the window. 'delta_z(z)' is currently commented out, but it seems to be a placeholder for a function related to the waveguide's properties.
+
+Please note that to run this program successfully, the commented sections may need to be uncommented and properly defined.
+
+
+the complex reflectivity r = A(z=L)/B(z=L) = A(z=L)
+the complex transmission t = B(z=0)/B(z=L) = B(z=0)  as B(z=L) was normalized to 1
+
+"""
+
 using DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW
 
 # Global Parameters
@@ -20,17 +39,23 @@ number_of_gridpoints = 2000
 
 
 # Function to compute κ(z) and δ(z)
+
+# Chirped grating
 # kappa_z(z) = sin(π * z / L)
+
+# Flattop gaussian smooth window function
 kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
+
 # delta_z(z) = z^2
 # delta_z(z) = z
 
-# Grid of δ values
+
+# Grid of δ values #TODO: check subtility of generating δ values with Thibault
 z_values = LinRange(-10, 10, number_of_gridpoints)  # Create a linear range of z values
 # new_z_values = delta_z.(z_values)  # Apply the function to each x value
 # const δ::Array{ComplexF64, 1} = Float64.(new_z_values)
 
-# Decouple into beta and Lambda
+#TODO: Decouple into beta and Lambda
 δ = collect(-5:0.01:5)
 
 
@@ -58,30 +83,31 @@ u = sol.u # Dimensions of u: (different z values --> 100\saveat, 2000, 2)
 u = cat(u..., dims=3)
 r = u  ./ u[:,:,end]
 
+# Normalizing A and B by B(z=L)
 A = u[:,1,:]./u[:,2,end]
 B = u[:,2,:]./u[:,2,end]
 
 # r = u[end][:, 1] ./ u[end][:, 2]
 
 # Dimensionality checks
-size_u0 = size(u0)
-type_u0 = typeof(u0)
-size_u = size(u)
-type_u = typeof(u)
-size_u_1 = size(u[1])
-type_u_1 = typeof(u[1])
-size_u_unwrapped = size(u_unwrapped)
-type_u_unwrapped = typeof(u_unwrapped)
-size_r = size(u[end][:, 1] ./ u[end][:, 2])
-type_r = typeof(u[end][:, 1] ./ u[end][:, 2])
-size_angle_r = size(angle.(r))
-type_angle_r = typeof(angle.(r))
-println("size(u0) is $size_u0, type(u0) is $type_u0")
-println("size(u) is $size_u, type(u) is $type_u")
-println("size(u)[1] is $size_u_1, type(u) is $type_u_1")
-println("size(u_unwrapped) is $size_u_unwrapped, type(u_unwrapped) is $type_u_unwrapped")
-println("size(r) is $size_r, type(r) is $type_r")
-println("size(angle_r) is $size_angle_r, type(angle_r) is $type_angle_r")
+# size_u0 = size(u0)
+# type_u0 = typeof(u0)
+# size_u = size(u)
+# type_u = typeof(u)
+# size_u_1 = size(u[1])
+# type_u_1 = typeof(u[1])
+# size_u_unwrapped = size(u_unwrapped)
+# type_u_unwrapped = typeof(u_unwrapped)
+# size_r = size(u[end][:, 1] ./ u[end][:, 2])
+# type_r = typeof(u[end][:, 1] ./ u[end][:, 2])
+# size_angle_r = size(angle.(r))
+# type_angle_r = typeof(angle.(r))
+# println("size(u0) is $size_u0, type(u0) is $type_u0")
+# println("size(u) is $size_u, type(u) is $type_u")
+# println("size(u)[1] is $size_u_1, type(u) is $type_u_1")
+# println("size(u_unwrapped) is $size_u_unwrapped, type(u_unwrapped) is $type_u_unwrapped")
+# println("size(r) is $size_r, type(r) is $type_r")
+# println("size(angle_r) is $size_angle_r, type(angle_r) is $type_angle_r")
 
 function get_r_of_mode_a(δ, L)
 
@@ -93,9 +119,12 @@ function get_r_of_mode_a(δ, L)
     sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=0.01)
 
     u = sol.u
-    r = u[end][:, 1] ./ u[end][:, 2]
+    u = cat(u..., dims=3)
+    r = u  ./ u[:,:,end]
+    A = u[:,1,:]./u[:,2,end]
+    B = u[:,2,:]./u[:,2,end]
 
-    return r 
+    return r, A, B
 end
 
 function get_r_of_mode_a_for_all_z(δ, L)
@@ -105,7 +134,7 @@ function get_r_of_mode_a_for_all_z(δ, L)
     u0[:, 2] .= 1.0
 
     prob = ODEProblem(coupled_mode_equations!, u0, (0.0, L), δ)
-    sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=0.001)
+    sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=0.01)
 
     u = sol.u
     u_unwrapped = cat(u..., dims=3)
@@ -127,20 +156,20 @@ function plot_delta_z(L)
     z = range(0, stop=L, length=number_of_gridpoints)
     δz = kappa_z.(z)
     plt = plot(z, δz, label="δ(z)", title="Plot of δ(z) from 0 to L=$L", xlabel="z", ylabel="δ(z)", legend=:top)
-    display(plt)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_delta_z.png")
     display(plt)
 end
 
 function plot_amplitude_reflectivity_over_delta(L)
    
-    r = get_r_of_mode_a(δ, L) # Vector{ComplexF64}(2000,)
+    r, A, B = get_r_of_mode_a(δ, L) # Vector{ComplexF64}(2000,)
     
-    plt1 = plot(abs.(δ[:,1]), abs.(r), label="Amp_R(δ)", title="Amplitude of mode A over detuning parameter δ", xlabel="δ", ylabel="Amplitude of R", legend=:top)
+    plt1 = plot(abs.(δ[:,1]), abs.(r[:,2,1]), label="Amp_R(δ)", title="Amplitude of mode B over δ at z=0", xlabel="δ", ylabel="Amplitude of R", legend=:top)
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_reflectivity_over_delta.png")
     display(plt1)
     # savefig("path/to/save/your_plot.png")
-    plt2 = plot(abs.(δ[:,1]), abs.(r).^2, label="R^2(δ)", title="Amplitude squared of mode A over detuning parameter δ", xlabel="δ", ylabel="|R|^2", legend=:top)
-    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_reflectivity_over_delta.png")
+    plt2 = plot(abs.(δ[:,1]), abs.(r[:,2,1]).^2, label="R^2(δ)", title="Amplitude^2 of mode B over δ at z=0", xlabel="δ", ylabel="|R|^2", legend=:top)
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_squared_reflectivity_over_delta.png")
     display(plt2)
 end
 
@@ -161,9 +190,9 @@ end
 
 function plot_phase_reflectivity_over_delta(L)
 
-    r = get_r_of_mode_a(δ, L)
-    phase_r = angle.(r)
-    plt = plot(real(δ[:,1]), phase_r, label="Φ_R(δ)", title="Phase of mode A over detuning parameter δ", xlabel="δ", ylabel="Phase Φ from R", legend=:top)
+    r, A, B = get_r_of_mode_a(δ, L)
+    phase_r = angle.(r) # (1001, 2, 501)
+    plt = plot(δ, phase_r[:,2,1], label="Φ_R(δ)", title="Phase of mode B over δ at z=0", xlabel="δ", ylabel="Phase Φ from R", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_phase_reflectivity_over_delta.png")
     display(plt)
 end
@@ -184,14 +213,21 @@ end
 
 function plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
 
-    r = get_r_of_mode_a(δ, L)
+    # r, A, B = get_r_of_mode_a(δ, L)
 
     # ang = angle.(1 .- r[2, :])
     # mag = abs.(1 .- r[2, :])
-    ang = angle.(r)
-    mag = abs.(r)
     
-    plt = plot(ang, mag, proj = :polar, title="Phaser of mode B for detuning parameter δ = $(δ) for κ = 3", xlabel="δ", size=(900, 700), ylabel="Phase Φ from R", label="Φ_R(δ)", show=true)
+    # ang = angle.(r[:,1,end])
+    # mag = abs.(r[:,1,end])
+
+    r_full = get_r_of_mode_a_for_all_z(δ, L)
+
+    ang = angle.(r_full[:,end])
+    mag = abs.(r_full[:,end])
+    
+    
+    plt = plot(ang, mag, proj = :polar, title="Phaser of mode B for δ", size=(900, 700), label="Φ_R(δ)", show=true)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_phase_and_amplitude_reflectivity_over_delta_polar.png")
     display(plt)
 end 
@@ -211,8 +247,31 @@ function animated_over_z_plot_phase_and_amplitude_reflectivity_over_delta_polar(
     gif(anim, "D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\phase_and_amplitude_reflectivity_over_delta_polar.gif", fps=30)
 end
 
-#TODO Plot complex transmission over ? 
-#TODO Plot 2D evolution of fields (Field strength?) over z
+function plot_phase_after_transmission(L) # B is the transmitted mode
+    r, A, B = get_r_of_mode_a(δ, L)
+    # phase_r = angle.(r)
+    # A = u[:,1,:]./u[:,2,end]
+    # B = u[:,2,:]./u[:,2,end]
+    plt = plot(unwrap(angle.(B[:,1])), label="Φ(δ)", title="Phase of mode B after transmission", xlabel="δ", ylabel="Phase Φ", legend=:top)
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_phase_after_transmission.png")
+    display(plt)
+end
+
+function plot_amplitude_after_transmission(L) # B is the transmitted mode
+    r, A, B = get_r_of_mode_a(δ, L)
+    # phase_r = angle.(r)
+    # A = u[:,1,:]./u[:,2,end]
+    # B = u[:,2,:]./u[:,2,end]
+    plt = plot(unwrap(abs.(B[:,1])), label="Amplitude(δ)", title="Amplitude of mode B after transmission", xlabel="δ", ylabel="Amplitude", legend=:top)
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_after_transmission.png")
+    display(plt)
+end
+
+#TODO Plot complex transmission over δ -- check
+#TODO Plot 2D evolution of fields |A|^2, |B|^2, over z
+#TODO Plot 1D slices of evolution of fields |A|^2, |B|^2, over z z.B. beginning vs. end
+#TODO Plot Amplitude of input and output fields over time with A (reflectivity) and B (transmission) also with phase!
+
 
 function main()
     @time begin
@@ -221,9 +280,11 @@ function main()
         plot_phase_reflectivity_over_delta(L)
         plot_amplitude_reflectivity_over_delta(L)
         plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
-        animated_over_z_plot_amplitude_reflectivity_over_delta(L)
-        animated_over_z_plot_phase_reflectivity_over_delta(L)
-        animated_over_z_plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
+        # animated_over_z_plot_amplitude_reflectivity_over_delta(L)
+        # animated_over_z_plot_phase_reflectivity_over_delta(L)
+        # animated_over_z_plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
+        plot_phase_after_transmission(L) 
+        plot_amplitude_after_transmission(L)
     end
 end
 
