@@ -1,15 +1,38 @@
-using DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP
+using DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW
 
 # Global Parameters
-L = 1.0
+L = 5.0
 number_of_gridpoints = 2000
 
-# Grid of δ values
-const δ::Array{ComplexF64, 1} = collect(LinRange(-10, 10, number_of_gridpoints))
 
-# Function to compute kappa as a function of z
+
+
+# Define the function
+
+# # Sample 2000 points from the function into a ComplexF64 array
+# x_values = LinRange(-10, 10, number_of_gridpoints)  # Create a range of x values
+# y_values = delta_z.(x_values)  # Apply the function to each x value
+
+# # Convert the real values to complex values
+# complex_values = Float64.(y_values)
+
+
+
+
+# Function to compute κ(z) and δ(z)
 # kappa_z(z) = sin(π * z / L)
-kappa_z(z) = 3
+kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
+# delta_z(z) = z^2
+# delta_z(z) = z
+
+# Grid of δ values
+z_values = LinRange(-10, 10, number_of_gridpoints)  # Create a linear range of z values
+# new_z_values = delta_z.(z_values)  # Apply the function to each x value
+# const δ::Array{ComplexF64, 1} = Float64.(new_z_values)
+
+# Decouple into beta and Lambda
+δ = collect(-5:0.01:5)
+
 
 function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 2}, δ, z)
     κ = kappa_z(z)  # Kappa is dynamically computed at each z
@@ -32,9 +55,13 @@ prob = ODEProblem(coupled_mode_equations!, u0, (0.0, L), δ)
 sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=0.01) 
 
 u = sol.u # Dimensions of u: (different z values --> 100\saveat, 2000, 2)
-u_unwrapped = cat(u..., dims=3)
+u = cat(u..., dims=3)
+r = u  ./ u[:,:,end]
 
-r = u[end][:, 1] ./ u[end][:, 2]
+A = u[:,1,:]./u[:,2,end]
+B = u[:,2,:]./u[:,2,end]
+
+# r = u[end][:, 1] ./ u[end][:, 2]
 
 # Dimensionality checks
 size_u0 = size(u0)
@@ -88,14 +115,21 @@ function get_r_of_mode_a_for_all_z(δ, L)
     return r_full 
 end
 
-
-
 function plot_kappa_z(L)
     z = range(0, stop=L, length=number_of_gridpoints)
     κz = kappa_z.(z)
-    plt = plot(z, κz, label="κ(z) = 3.0", title="Plot of κ(z) = 3.0 from 0 to L=$L", xlabel="z", ylabel="κ(z)", legend=:top)
+    plt = plot(z, κz, label="κ(z)", title="Plot of κ(z) from 0 to L=$L", xlabel="z", ylabel="κ(z)", legend=:top)
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_kappa_z.png")
     display(plt)
-    # savefig("path/to/save/your_plot.png")
+end
+
+function plot_delta_z(L)
+    z = range(0, stop=L, length=number_of_gridpoints)
+    δz = kappa_z.(z)
+    plt = plot(z, δz, label="δ(z)", title="Plot of δ(z) from 0 to L=$L", xlabel="z", ylabel="δ(z)", legend=:top)
+    display(plt)
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_delta_z.png")
+    display(plt)
 end
 
 function plot_amplitude_reflectivity_over_delta(L)
@@ -106,8 +140,8 @@ function plot_amplitude_reflectivity_over_delta(L)
     display(plt1)
     # savefig("path/to/save/your_plot.png")
     plt2 = plot(abs.(δ[:,1]), abs.(r).^2, label="R^2(δ)", title="Amplitude squared of mode A over detuning parameter δ", xlabel="δ", ylabel="|R|^2", legend=:top)
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_reflectivity_over_delta.png")
     display(plt2)
-    # savefig("path/to/save/your_plot.png")
 end
 
 function animated_over_z_plot_amplitude_reflectivity_over_delta(L)
@@ -119,8 +153,8 @@ function animated_over_z_plot_amplitude_reflectivity_over_delta(L)
     max_z = size(r_full)[2]
 
     anim = @animate for i in 1:size(r_full)[2]
-        plt1 = plot(abs.(δ[:,1]), abs_full[:,i], label="Amp_R(δ)", title="Amplitude of mode A z = $i of $max_z ", xlabel="δ", ylabel="Amplitude of R", legend=:top)
-        plt2 = plot(abs.(δ[:,1]), abs2_full[:,i], label="R^2(δ)", title="Amplitude squared of mode A z = $i of $max_z ", xlabel="δ", ylabel="|R|^2", legend=:top)
+        plt1 = plot(abs.(δ[:,1]), abs_full[:,i], label="Amp_R(δ)", title="Amplitude of mode A z = $i of $max_z ", xlabel="δ", ylabel="Amplitude of R", legend=:top, show=true)
+        plt2 = plot(abs.(δ[:,1]), abs2_full[:,i], label="R^2(δ)", title="Amplitude squared of mode A z = $i of $max_z ", xlabel="δ", ylabel="|R|^2", legend=:top, show=true)
     end
     gif(anim, "D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\amplitude_reflectivity_over_delta.gif", fps=30)
 end
@@ -130,8 +164,8 @@ function plot_phase_reflectivity_over_delta(L)
     r = get_r_of_mode_a(δ, L)
     phase_r = angle.(r)
     plt = plot(real(δ[:,1]), phase_r, label="Φ_R(δ)", title="Phase of mode A over detuning parameter δ", xlabel="δ", ylabel="Phase Φ from R", legend=:top)
-    # display(plt)
-    # savefig("path/to/save/your_plot.png")
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_phase_reflectivity_over_delta.png")
+    display(plt)
 end
 
 function animated_over_z_plot_phase_reflectivity_over_delta(L)
@@ -143,7 +177,7 @@ function animated_over_z_plot_phase_reflectivity_over_delta(L)
     max_z = size(r_full)[2]
 
     anim = @animate for i in 1:size(r_full)[2]
-        plt = plot(real(δ[:,1]), phase_full[:,i], label="Φ_R(δ)", title="Phase of mode A z = $i of $max_z over δ", xlabel="δ", ylabel="Phase Φ from R", legend=:top)
+        plt = plot(real(δ[:,1]), phase_full[:,i], label="Φ_R(δ)", title="Phase of mode A z = $i of $max_z over δ", xlabel="δ", ylabel="Phase Φ from R", legend=:top, show=true)
     end
     gif(anim, "D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\phase_reflectivity_over_delta.gif", fps=30)
 end
@@ -158,7 +192,7 @@ function plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
     mag = abs.(r)
     
     plt = plot(ang, mag, proj = :polar, title="Phaser of mode B for detuning parameter δ = $(δ) for κ = 3", xlabel="δ", size=(900, 700), ylabel="Phase Φ from R", label="Φ_R(δ)", show=true)
-    # savefig("path/to/save/your_plot.png")
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_phase_and_amplitude_reflectivity_over_delta_polar.png")
     display(plt)
 end 
 
@@ -177,9 +211,13 @@ function animated_over_z_plot_phase_and_amplitude_reflectivity_over_delta_polar(
     gif(anim, "D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\phase_and_amplitude_reflectivity_over_delta_polar.gif", fps=30)
 end
 
+#TODO Plot complex transmission over ? 
+#TODO Plot 2D evolution of fields (Field strength?) over z
+
 function main()
     @time begin
         plot_kappa_z(L)
+        plot_delta_z(L)
         plot_phase_reflectivity_over_delta(L)
         plot_amplitude_reflectivity_over_delta(L)
         plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
