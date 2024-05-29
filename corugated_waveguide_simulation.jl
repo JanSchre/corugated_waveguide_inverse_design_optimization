@@ -27,9 +27,6 @@ timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 L = 5.0
 number_of_gridpoints = 2000
 
-
-
-
 # Define the function
 
 # # Sample 2000 points from the function into a ComplexF64 array
@@ -60,11 +57,13 @@ z_values = LinRange(-10, 10, number_of_gridpoints)  # Create a linear range of z
 # const δ::Array{ComplexF64, 1} = Float64.(new_z_values)
 
 #TODO: Decouple into beta and Lambda
-δ = collect(-5:0.01:5)
-
+# δ = collect(-5:0.01:5)
+beta_z(z) = z.^2
+Lambda_z(z) = 15*sin.(z)
 
 function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 2}, δ, z)
     κ = kappa_z(z)  # Kappa is dynamically computed at each z
+    δ = beta_z(z) - Lambda_z(z)
     dA = @view du[:, 1]
     dB = @view du[:, 2]
     A = @view u[:, 1]
@@ -90,8 +89,6 @@ r = u  ./ u[:,:,end]
 # Normalizing A and B by B(z=L)
 A = u[:,1,:]./u[:,2,end]
 B = u[:,2,:]./u[:,2,end]
-
-# r = u[end][:, 1] ./ u[end][:, 2]
 
 # Dimensionality checks
 # size_u0 = size(u0)
@@ -158,9 +155,25 @@ end
 
 function plot_delta_z(L)
     z = range(0, stop=L, length=number_of_gridpoints)
-    δz = kappa_z.(z)
+    δz = beta_z(z) - Lambda_z(z)
     plt = plot(z, δz, label="δ(z)", title="Plot of δ(z) from 0 to L=$L", xlabel="z", ylabel="δ(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_delta_z_$timestamp.png")
+    display(plt)
+end
+
+function plot_Lambda_z(L)
+    z = range(0, stop=L, length=number_of_gridpoints)
+    Λz = Lambda_z(z)
+    plt = plot(z, Λz, label="Λ(z)", title="Plot of Λ(z) from 0 to L=$L", xlabel="z", ylabel="Λ(z)", legend=:top)
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_Lambda_z_$timestamp.png")
+    display(plt)
+end
+
+function plot_beta_z(L)
+    z = range(0, stop=L, length=number_of_gridpoints)
+    βz = Lambda_z(z)
+    plt = plot(z, βz, label="β(z)", title="Plot of β(z) from 0 to L=$L", xlabel="z", ylabel="β(z)", legend=:top)
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_beta_z_$timestamp.png")
     display(plt)
 end
 
@@ -171,7 +184,6 @@ function plot_amplitude_reflectivity_over_delta(L)
     plt1 = plot(abs.(δ[:,1]), abs.(r[:,2,1]), label="Amp_R(δ)", title="Amplitude of mode B over δ at z=0", xlabel="δ", ylabel="Amplitude of R", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_reflectivity_over_delta_$timestamp.png")
     display(plt1)
-    # savefig("path/to/save/your_plot.png")
     plt2 = plot(abs.(δ[:,1]), abs.(r[:,2,1]).^2, label="R^2(δ)", title="Amplitude^2 of mode B over δ at z=0", xlabel="δ", ylabel="|R|^2", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_squared_reflectivity_over_delta_$timestamp.png")
     display(plt2)
@@ -203,8 +215,6 @@ end
 
 function animated_over_z_plot_phase_reflectivity_over_delta(L)
     r_full = get_r_of_mode_a_for_all_z(δ, L)
-    # println(size(r_full))
-    # println(typeof(r_full[2]))
     phase_full = angle.(r_full)
 
     max_z = size(r_full)[2]
@@ -216,14 +226,6 @@ function animated_over_z_plot_phase_reflectivity_over_delta(L)
 end
 
 function plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
-
-    # r, A, B = get_r_of_mode_a(δ, L)
-
-    # ang = angle.(1 .- r[2, :])
-    # mag = abs.(1 .- r[2, :])
-    
-    # ang = angle.(r[:,1,end])
-    # mag = abs.(r[:,1,end])
 
     r_full = get_r_of_mode_a_for_all_z(δ, L)
 
@@ -238,8 +240,6 @@ end
 
 function animated_over_z_plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
     r_full = get_r_of_mode_a_for_all_z(δ, L)
-    # println(size(r_full))
-    # println(typeof(r_full[2]))
     ang_full = angle.(r_full)
     mag_full = abs.(r_full)
 
@@ -253,9 +253,6 @@ end
 
 function plot_phase_after_transmission(L) # B is the transmitted mode
     r, A, B = get_r_of_mode_a(δ, L)
-    # phase_r = angle.(r)
-    # A = u[:,1,:]./u[:,2,end]
-    # B = u[:,2,:]./u[:,2,end]
     plt = plot(unwrap(angle.(B[:,1])), label="Φ(δ)", title="Phase of mode B after transmission", xlabel="δ", ylabel="Phase Φ", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_phase_after_transmission_$timestamp.png")
     display(plt)
@@ -263,9 +260,6 @@ end
 
 function plot_amplitude_after_transmission(L) # B is the transmitted mode
     r, A, B = get_r_of_mode_a(δ, L)
-    # phase_r = angle.(r)
-    # A = u[:,1,:]./u[:,2,end]
-    # B = u[:,2,:]./u[:,2,end]
     plt = plot(unwrap(abs.(B[:,1])), label="Amplitude(δ)", title="Amplitude of mode B after transmission", xlabel="δ", ylabel="Amplitude", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_after_transmission_$timestamp.png")
     display(plt)
@@ -315,35 +309,20 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L) # B is th
     plt = heatmap(sort!(kappa_z(sol.t)), real.(δ), angle.(B), ylabel="δ", xlabel="z", title="Transmission Φ_B")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
     display(plt)
-    # pulse_amplitude_fd = sech.(real.(δ)) # input amplitude in frequency domain
-    # pulse_phase_fd = sin.(real.(δ)) # input phase in frequency domain
-    # #Amplitude
-    # plt = plot(abs2.(fftshift(fft(pulse_amplitude_fd))), label="input")
-    # plt = plot!(abs2.(fftshift(fft(pulse_amplitude_fd .* A[:,end]))), xlim=(450, 550) , label="output", title="Amplitude of reflected mode A after transmission", xlabel="time", ylabel="Amplitude")
-    # savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_reflected_A_amplitude_input_vs_output_in_time_domain")
-    # display(plt)
-
-    # plt = plot(abs2.(fftshift(fft(pulse_amplitude_fd))), label="input")
-    # plt = plot!(abs2.(fftshift(fft(pulse_amplitude_fd .* B[:,1]))), xlim=(450, 550) , label="output", title="Amplitude of transmitted mode B after transmission", xlabel="time", ylabel="Amplitude")
-    # savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_transmitted_B_amplitude_after_transmission.png")
-    # display(plt)
-    #Phase
-    
 end
 
-#TODO Plot complex transmission over δ -- check
-#TODO Plot 2D evolution of fields |A|^2, |B|^2, over z
-#TODO Plot 1D slices of evolution of fields |A|^2, |B|^2, over z z.B. beginning vs. end
-#TODO Plot Amplitude of input and output fields over time with A (reflectivity) and B (transmission) also with phase!
+
 
 
 function main()
     @time begin
-        # plot_kappa_z(L)
-        # plot_delta_z(L)
-        # plot_phase_reflectivity_over_delta(L)
-        # plot_amplitude_reflectivity_over_delta(L)
-        # plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
+        plot_kappa_z(L)
+        plot_delta_z(L)
+        plot_Lambda_z(L)
+        plot_beta_z(L)
+        plot_phase_reflectivity_over_delta(L)
+        plot_amplitude_reflectivity_over_delta(L)
+        plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
         # animated_over_z_plot_amplitude_reflectivity_over_delta(L)
         # animated_over_z_plot_phase_reflectivity_over_delta(L)
         # animated_over_z_plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
