@@ -25,7 +25,7 @@ timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Global Parameters
 L = 5.0
-number_of_gridpoints = 2000
+number_of_gridpoints_in_z = 2000
 
 # Define the function
 
@@ -41,7 +41,7 @@ number_of_gridpoints = 2000
 
 # Function to compute κ(z) and δ(z)
 
-# Chirped grating
+# Chirped gratitanh.(5*exp.(-((z .- L/2) / L * 5).^2))ng
 # kappa_z(z) = sin.(π * z / L)
 
 # Flattop gaussian smooth window function
@@ -52,7 +52,7 @@ kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
 
 
 # Grid of δ values #TODO: check subtility of generating δ values with Thibault
-z_values = LinRange(-10, 10, number_of_gridpoints)  # Create a linear range of z values
+z_values = LinRange(-10, 10, number_of_gridpoints_in_z)  # Create a linear range of z values
 # new_z_values = delta_z.(z_values)  # Apply the function to each x value
 # const δ::Array{ComplexF64, 1} = Float64.(new_z_values)
 
@@ -61,9 +61,9 @@ z_values = LinRange(-10, 10, number_of_gridpoints)  # Create a linear range of z
 beta_z(z) = z.^2
 Lambda_z(z) = 15*sin.(z)
 
-function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 2}, δ, z)
+function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 2}, z)
     κ = kappa_z(z)  # Kappa is dynamically computed at each z
-    δ = beta_z(z) - Lambda_z(z)
+    δ = beta_z(z) - π./Lambda_z(z)
     dA = @view du[:, 1]
     dB = @view du[:, 2]
     A = @view u[:, 1]
@@ -74,7 +74,7 @@ function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 
 end
 
 # Initial conditions
-u0 = Array{ComplexF64, 2}(undef, (length(δ), 2))
+u0 = Array{ComplexF64, 2}(undef, (number_of_gridpoints_in_z, 2))
 u0[:, 1] .= 0.0
 u0[:, 2] .= 1.0
 
@@ -146,7 +146,7 @@ function get_r_of_mode_a_for_all_z(δ, L)
 end
 
 function plot_kappa_z(L)
-    z = range(0, stop=L, length=number_of_gridpoints)
+    z = range(0, stop=L, length=number_of_gridpoints_in_z)
     κz = kappa_z.(z)
     plt = plot(z, κz, label="κ(z)", title="Plot of κ(z) from 0 to L=$L", xlabel="z", ylabel="κ(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_kappa_z_$timestamp.png")
@@ -154,7 +154,7 @@ function plot_kappa_z(L)
 end
 
 function plot_delta_z(L)
-    z = range(0, stop=L, length=number_of_gridpoints)
+    z = range(0, stop=L, length=number_of_gridpoints_in_z)
     δz = beta_z(z) - Lambda_z(z)
     plt = plot(z, δz, label="δ(z)", title="Plot of δ(z) from 0 to L=$L", xlabel="z", ylabel="δ(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_delta_z_$timestamp.png")
@@ -162,7 +162,7 @@ function plot_delta_z(L)
 end
 
 function plot_Lambda_z(L)
-    z = range(0, stop=L, length=number_of_gridpoints)
+    z = range(0, stop=L, length=number_of_gridpoints_in_z)
     Λz = Lambda_z(z)
     plt = plot(z, Λz, label="Λ(z)", title="Plot of Λ(z) from 0 to L=$L", xlabel="z", ylabel="Λ(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_Lambda_z_$timestamp.png")
@@ -170,7 +170,7 @@ function plot_Lambda_z(L)
 end
 
 function plot_beta_z(L)
-    z = range(0, stop=L, length=number_of_gridpoints)
+    z = range(0, stop=L, length=number_of_gridpoints_in_z)
     βz = Lambda_z(z)
     plt = plot(z, βz, label="β(z)", title="Plot of β(z) from 0 to L=$L", xlabel="z", ylabel="β(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_beta_z_$timestamp.png")
@@ -267,26 +267,26 @@ end
 
 function plot_input_vs_output_in_time_domain(L) # B is the transmitted mode A the reflected mode # fft from frequency to time domain
     r, A, B = get_r_of_mode_a(δ, L)
-    pulse_amplitude_fd = sech.(real.(δ)) # input amplitude in frequency domain
-    pulse_phase_fd = sin.(real.(δ)) # input phase in frequency domain
+    input_pulse_amplitude_fd = sech.(real.(δ)) # input amplitude in frequency domain
+    input_pulse_phase_fd = sin.(real.(δ)) # input phase in frequency domain
     #Amplitude
-    plt = plot(abs2.(fftshift(fft(pulse_amplitude_fd))), label="input")
-    plt = plot!(abs2.(fftshift(fft(pulse_amplitude_fd .* A[:,end]))), xlim=(450, 550) , label="output", title="Amplitude of reflected mode A after transmission", xlabel="time", ylabel="Amplitude")
+    plt = plot(abs2.(fftshift(fft(input_pulse_amplitude_fd))), label="input")
+    plt = plot!(abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end]))), xlim=(450, 550) , label="output", title="Amplitude of reflected mode A after transmission", xlabel="time", ylabel="Amplitude")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\reflected_A_amplitude_input_vs_output_in_time_domain_$timestamp.png")
     display(plt)
 
-    plt = plot(abs2.(fftshift(fft(pulse_amplitude_fd))), label="input")
-    plt = plot!(abs2.(fftshift(fft(pulse_amplitude_fd .* B[:,1]))), xlim=(450, 550) , label="output", title="Amplitude of transmitted mode B after transmission", xlabel="time", ylabel="Amplitude")
+    plt = plot(abs2.(fftshift(fft(input_pulse_amplitude_fd))), label="input")
+    plt = plot!(abs2.(fftshift(fft(input_pulse_amplitude_fd .* B[:,1]))), xlim=(450, 550) , label="output", title="Amplitude of transmitted mode B after transmission", xlabel="time", ylabel="Amplitude")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\transmitted_B_amplitude_after_transmission_$timestamp.png")
     display(plt)
     #Phase
-    plt = plot(abs2.(fftshift(fft(pulse_phase_fd))), label="input")
-    plt = plot!(abs2.(fftshift(fft(pulse_phase_fd .* A[:,end]))), xlim=(450, 550) , label="output", title="Phase of reflected mode A after transmission", xlabel="time", ylabel="Phase")
+    plt = plot(abs2.(fftshift(fft(input_pulse_phase_fd))), label="input")
+    plt = plot!(abs2.(fftshift(fft(input_pulse_phase_fd .* A[:,end]))), xlim=(450, 550) , label="output", title="Phase of reflected mode A after transmission", xlabel="time", ylabel="Phase")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\reflected_A_phase_input_vs_output_in_time_domain_$timestamp.png")
     display(plt)
 
-    plt = plot(abs2.(fftshift(fft(pulse_phase_fd))), label="input")
-    plt = plot!(abs2.(fftshift(fft(pulse_phase_fd .* B[:,1]))), xlim=(450, 550) , label="output", title="Phase of transmitted mode B after transmission", xlabel="time", ylabel="Phase")
+    plt = plot(abs2.(fftshift(fft(input_pulse_phase_fd))), label="input")
+    plt = plot!(abs2.(fftshift(fft(input_pulse_phase_fd .* B[:,1]))), xlim=(450, 550) , label="output", title="Phase of transmitted mode B after transmission", xlabel="time", ylabel="Phase")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\transmitted_B_phase_after_transmission_$timestamp.png")
     display(plt)
 end
@@ -336,3 +336,177 @@ end
 main()
 
 
+
+# # Concept for Optimization: 
+
+# # Parameter functions to be optimized: 
+# # delta(z): Detuning parameter: beta(z) - pi/Lambda(z)
+# # kappa(z): Coupling between the two modes
+# # beta(z): Propagation constant of the waveguide
+# # Lambda(z): Spatial frequency of the corrugation
+
+# # Optimization with respect to costfunction with constraints:
+# # - smooth spatial frequency of the corrugation: Lambda(z) should be smooth --> minimize the squared derivative of Lambda(z)
+# # - output should match desired output: 
+
+
+# using Optim, ForwardDiff, Interpolations
+
+# # Example function for Lambda(z) using parameter vector
+# # function Lambda_z(params, z)
+# #     # Simple interpolation or use of polynomial/spline based on params
+# #     # For simplicity, let's assume params directly represent Lambda(z) at grid points
+# #     return interp1(params, z)  # Define interp1 or use an appropriate interpolation function
+# # end
+
+# function Lambda_z(params, z)
+#     # Create an interpolation object
+#     interp_distance = L / (number_of_gridpoints_in_z - 1)
+#     interpolation_points = 1:interp_distance:L
+#     # xs = 1:0.2:5
+#     itp = LinearInterpolation(interpolation_points, Lambda_z(z))
+
+#     # Interpolate the value at z
+#     return itp(z)
+# end
+
+# function Lambda_z(params, z)
+#     # Create an interpolation object
+#     interpolation_points = LinRange(1, L, length(params))
+#     itp = LinearInterpolation(interpolation_points, params)
+
+#     # Interpolate the value at z
+#     return itp(z)
+# end
+
+# # Derivative of Lambda(z) for smoothness cost calculation
+# # function derivative_Lambda_z(params, z_values)
+# #     Lambda_values = Lambda_z(params, z_values)
+# #     dLambda_dz = diff(Lambda_values) ./ diff(z_values)
+# #     return dLambda_dz
+# # end
+
+# z_values = LinRange(1, L, number_of_gridpoints_in_z) 
+
+# L = 5.0  # Length of the waveguide
+
+# # Define the target output pulse at z = L
+# # A_target = exp.(-1im .* π .* L)  # Example, modify as needed
+# A_target = tanh.(5*exp.(.-((collect(z_values) .- L/2) ./ L * 5).^2))
+# # kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
+
+# # Calculate the real and imaginary parts
+# real_part = real.(A_target)
+# imag_part = imag.(A_target)
+
+
+# # κz = kappa_z.(z_values)
+
+# # Plot the desired output function in the complex plane
+# # scatter(real_part, imag_part, xlabel="Real", ylabel="Imaginary", title="Plot in the Complex Plane")
+# plot(z_values, A_target)
+
+# # plot!(z_values, κz)
+# # Cost function accepting parameter vector
+
+# function cost_function(params)
+#     z_values = LinRange(1, L, number_of_gridpoints_in_z)
+#     r, A, B = get_r_of_mode_a(δ, L)
+#     input_pulse_amplitude_fd = sech.(real.(δ)) # input amplitude in frequency domain
+#     input_pulse_phase_fd = sin.(real.(δ)) # input phase in frequency domain
+
+#     # Recompute Lambda(z) with current parameters
+#     Lambda_values = Lambda_z(params, z_values)
+    
+#     # Re-run simulation with new Lambda(z) to get A_calculated at z = L
+#     # Simulate the waveguide (pseudo-code, replace with actual function call)
+#     # A_calculated = simulate_waveguide(params)  # You need to define this based on your simulation
+#     A_calculated = abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end])))
+#     # Calculate costs
+#     C_smooth = sum((diff(Lambda_values) ./ diff(z_values)).^2)
+#     C_output = abs.(A_calculated[end] .- A_target).^2
+
+#     # Total cost
+#     α = 1.0
+#     β = 5.0
+#     return α .* C_smooth .+ β .* C_output
+# end
+
+# # Optimization setup
+# initial_params = fill(15.0, number_of_gridpoints_in_z)  # Initial guess for Lambda(z), adjust as needed
+# opt_result = optimize(cost_function, initial_params, LBFGS(), autodiff=:forward)  # Using LBFGS algorithm
+
+# # Extract optimized parameters
+# optimized_params = Optim.minimizer(opt_result)
+
+# # Print results
+# println("Optimized Lambda parameters: ", optimized_params)
+# println("Minimum cost achieved: ", Optim.minimum(opt_result))
+
+
+
+
+
+
+
+
+
+using Optim
+
+# Define the number of grid points
+number_of_gridpoints_in_z = 2000
+
+# Initial parameters
+initial_Lambda = fill(15.0, number_of_gridpoints_in_z)  # Spatial frequency
+initial_delta = zeros(number_of_gridpoints_in_z)        # Detuning parameter
+initial_kappa = fill(1.0, number_of_gridpoints_in_z)    # Coupling between modes
+initial_beta = LinRange(0, 10, number_of_gridpoints_in_z)  # Propagation constant
+
+# Create the parameter matrix
+params = [initial_Lambda; initial_delta; initial_kappa; initial_beta]
+
+# Define the cost function
+function cost_function(params_vector)
+    # Reshape the parameter vector back to the matrix
+    params_matrix = reshape(params_vector, (4, number_of_gridpoints_in_z))
+    
+    # Extract parameters
+    Lambda_values = params_matrix[1, :]
+    delta_values = params_matrix[2, :]
+    kappa_values = params_matrix[3, :]
+    beta_values = params_matrix[4, :]
+
+    r, A, B = get_r_of_mode_a(δ, L)                                                                 # Alter to take in Lambda_values, delta_values, beta, kappa etc....
+    input_pulse_amplitude_fd = sech.(real.(δ)) # input amplitude in frequency domain
+    input_pulse_phase_fd = sin.(real.(δ)) # input phase in frequency domain
+
+
+    # Run the simulation (pseudo-code, replace with your actual simulation function)
+    # A_calculated = simulate_waveguide(Lambda_values, delta_values, kappa_values, beta_values)
+    A_calculated = abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end])))
+
+    # Define the target output at z = L, here just a placeholder
+    A_target = exp(-1im * π * L)
+
+    # Compute costs
+    C_smooth = sum((diff(Lambda_values) ./ diff(LinRange(0, L, number_of_gridpoints_in_z))).^2)
+    C_output = abs(A_calculated[end] - A_target)^2  # Ensure A_calculated calculates value at z = L
+
+    α = 1.0  # Weight for smoothness
+    β = 5.0  # Weight for output match
+    return α * C_smooth + β * C_output
+end
+
+# Flatten the initial params matrix to pass to optimizer
+initial_params_vector = vec(params)
+
+# Setup optimizer with L-BFGS and automatic differentiation
+opt_result = optimize(cost_function, initial_params_vector, LBFGS(), autodiff=:forward)
+
+# Results
+optimized_params_matrix = reshape(Optim.minimizer(opt_result), (4, number_of_gridpoints_in_z))
+minimum_cost = Optim.minimum(opt_result)
+
+println("Optimized Parameters Matrix:")
+println(optimized_params_matrix)
+println("Minimum cost achieved: $minimum_cost")
