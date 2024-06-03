@@ -27,18 +27,6 @@ timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 L = 5.0
 number_of_gridpoints_in_z = 100
 
-# Define the function
-
-# # Sample 2000 points from the function into a ComplexF64 array
-# x_values = LinRange(-10, 10, number_of_gridpoints)  # Create a range of x values
-# y_values = delta_z.(x_values)  # Apply the function to each x value
-
-# # Convert the real values to complex values
-# complex_values = Float64.(y_values)
-
-
-
-
 # Function to compute κ(z) and δ(z)
 
 # Chirped gratitanh.(5*exp.(-((z .- L/2) / L * 5).^2))ng
@@ -47,28 +35,20 @@ number_of_gridpoints_in_z = 100
 # Flattop gaussian smooth window function
 kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
 
-# delta_z(z) = z^2
+delta_z(z) = z^2
 # delta_z(z) = z
-
-
 # Grid of δ values #TODO: check subtility of generating δ values with Thibault
-# z_values = LinRange(-10, 10, number_of_gridpoints_in_z)  # Create a linear range of z values
-# new_z_values = delta_z.(z_values)  # Apply the function to each x value
+z_values = LinRange(-5, 5, number_of_gridpoints_in_z)  # Create a linear range of z values
 # const δ::Array{ComplexF64, 1} = Float64.(new_z_values)
-
+δ::Array{Float64, 1} = Float64.(delta_z.(z_values))  #TODO: Can δ be constant? 
 #TODO: Decouple into beta and Lambda
-δ = collect(-5:0.01:5)
-
-
-real_parts = LinRange(-5, 5, number_of_gridpoints_in_z)  # Real parts varying between -5 and 5
-imag_parts = zeros(number_of_gridpoints_in_z)  # Imaginary parts are all 0
-# Create the complex array
-# δ = real_parts .+ imag_parts*im
+# δ = collect(-5:2L/number_of_gridpoints_in_z:5)
 
 beta_z(z) = z.^2
 Lambda_z(z) = 15*sin.(z)
 
 function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 2}, p, z)
+    # coupled_mode_equations is called many times by ODEProblem and assigns Float64 values to κ, β, and Λ
     κ = p[1](z)  # kappa_z(z)  # Kappa is dynamically computed at each z
     # β = p[2](z)  # beta_z(z) 
     # Λ = p[3](z)  # Lambda_z(z)
@@ -91,8 +71,9 @@ u0[:, 2] .= 1.0
 
 # delta_z(z) = beta_z(z) - π./Lambda_z(z)
 
-
+# Full simulation
 # p=(kappa_z, beta_z, Lambda_z, delta_z)
+# small scale simulation with only kappa_z and constant delta
 p=(kappa_z, δ) 
 prob = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), p) 
 sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z) 
@@ -131,7 +112,7 @@ function get_r_of_mode_a(δ, L)
     u0[:, 1] .= 0.0
     u0[:, 2] .= 1.0
 
-    prob = ODEProblem(coupled_mode_equations!, u0, (0.0, L))
+    prob = ODEProblem(coupled_mode_equations!, u0, (0.0, L), p)
     sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z)
 
     u = sol.u
@@ -149,8 +130,8 @@ function get_r_of_mode_a_for_all_z(δ, L)
     u0[:, 1] .= 0.0
     u0[:, 2] .= 1.0
 
-    prob = ODEProblem(coupled_mode_equations!, u0, (0.0, L), δ)
-    sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=0.01)
+    prob = ODEProblem(coupled_mode_equations!, u0, (0.0, L), p)
+    sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z)
 
     u = sol.u
     u_unwrapped = cat(u..., dims=3)
@@ -170,7 +151,7 @@ end
 
 function plot_delta_z(L)
     z = range(0, stop=L, length=number_of_gridpoints_in_z)
-    δz = beta_z(z) - Lambda_z(z)
+    δz = beta_z(z) - pi./Lambda_z(z)
     plt = plot(z, δz, label="δ(z)", title="Plot of δ(z) from 0 to L=$L", xlabel="z", ylabel="δ(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_delta_z_$timestamp.png")
     display(plt)
@@ -186,7 +167,7 @@ end
 
 function plot_beta_z(L)
     z = range(0, stop=L, length=number_of_gridpoints_in_z)
-    βz = Lambda_z(z)
+    βz = beta_z(z)
     plt = plot(z, βz, label="β(z)", title="Plot of β(z) from 0 to L=$L", xlabel="z", ylabel="β(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_beta_z_$timestamp.png")
     display(plt)
@@ -222,7 +203,7 @@ end
 function plot_phase_reflectivity_over_delta(L)
 
     r, A, B = get_r_of_mode_a(δ, L)
-    phase_r = angle.(r) # (1001, 2, 501)
+    phase_r = angle.(r) # (1001, 2, number_of_gridpoints_in_z + 1)
     plt = plot(δ, phase_r[:,2,1], label="Φ_R(δ)", title="Phase of mode B over δ at z=0", xlabel="δ", ylabel="Phase Φ from R", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_phase_reflectivity_over_delta_$timestamp.png")
     display(plt)
@@ -286,22 +267,22 @@ function plot_input_vs_output_in_time_domain(L) # B is the transmitted mode A th
     input_pulse_phase_fd = sin.(real.(δ)) # input phase in frequency domain
     #Amplitude
     plt = plot(abs2.(fftshift(fft(input_pulse_amplitude_fd))), label="input")
-    plt = plot!(abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end]))), xlim=(450, 550) , label="output", title="Amplitude of reflected mode A after transmission", xlabel="time", ylabel="Amplitude")
+    plt = plot(abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end]))) , label="output", title="Amplitude of reflected mode A after transmission", xlabel="time", ylabel="Amplitude")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\reflected_A_amplitude_input_vs_output_in_time_domain_$timestamp.png")
     display(plt)
 
     plt = plot(abs2.(fftshift(fft(input_pulse_amplitude_fd))), label="input")
-    plt = plot!(abs2.(fftshift(fft(input_pulse_amplitude_fd .* B[:,1]))), xlim=(450, 550) , label="output", title="Amplitude of transmitted mode B after transmission", xlabel="time", ylabel="Amplitude")
+    plt = plot!(abs2.(fftshift(fft(input_pulse_amplitude_fd .* B[:,1]))), label="output", title="Amplitude of transmitted mode B after transmission", xlabel="time", ylabel="Amplitude")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\transmitted_B_amplitude_after_transmission_$timestamp.png")
     display(plt)
     #Phase
     plt = plot(abs2.(fftshift(fft(input_pulse_phase_fd))), label="input")
-    plt = plot!(abs2.(fftshift(fft(input_pulse_phase_fd .* A[:,end]))), xlim=(450, 550) , label="output", title="Phase of reflected mode A after transmission", xlabel="time", ylabel="Phase")
+    plt = plot!(abs2.(fftshift(fft(input_pulse_phase_fd .* A[:,end]))), label="output", title="Phase of reflected mode A after transmission", xlabel="time", ylabel="Phase")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\reflected_A_phase_input_vs_output_in_time_domain_$timestamp.png")
     display(plt)
 
     plt = plot(abs2.(fftshift(fft(input_pulse_phase_fd))), label="input")
-    plt = plot!(abs2.(fftshift(fft(input_pulse_phase_fd .* B[:,1]))), xlim=(450, 550) , label="output", title="Phase of transmitted mode B after transmission", xlabel="time", ylabel="Phase")
+    plt = plot!(abs2.(fftshift(fft(input_pulse_phase_fd .* B[:,1]))), label="output", title="Phase of transmitted mode B after transmission", xlabel="time", ylabel="Phase")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\transmitted_B_phase_after_transmission_$timestamp.png")
     display(plt)
 end
@@ -310,18 +291,18 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L) # B is th
     r, A, B = get_r_of_mode_a(δ, L)
     plot(kappa_z(sol.t), label="κ(z)", xlabel="z", ylabel="κ")
     #Amplitude
-    plt = heatmap(sort!(kappa_z(sol.t)), real.(δ), abs2.(A), ylabel="δ", xlabel="z", title="Reflection |A|^2")
+    plt = heatmap(sort!(kappa_z(sol.t)), sort!(real.(δ)), abs2.(A), ylabel="δ", xlabel="z", title="Reflection |A|^2")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_reflection_amplitude_$timestamp.png")
     display(plt)
 
-    plt = heatmap(sort!(kappa_z(sol.t)), real.(δ), abs2.(B), ylabel="δ", xlabel="z", title="Transmission |B|^2")
+    plt = heatmap(sort!(kappa_z(sol.t)), sort!(real.(δ)), abs2.(B), ylabel="δ", xlabel="z", title="Transmission |B|^2")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_transmisson_amplitude_$timestamp.png")
     display(plt)
     #Phase
-    plt = heatmap(sort!(kappa_z(sol.t)), real.(δ), angle.(A), ylabel="δ", xlabel="z", title="Reflection Φ_A")
+    plt = heatmap(sort!(kappa_z(sol.t)), sort!(real.(δ)), angle.(A), ylabel="δ", xlabel="z", title="Reflection Φ_A")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
     display(plt)
-    plt = heatmap(sort!(kappa_z(sol.t)), real.(δ), angle.(B), ylabel="δ", xlabel="z", title="Transmission Φ_B")
+    plt = heatmap(sort!(kappa_z(sol.t)), sort!(real.(δ)), angle.(B), ylabel="δ", xlabel="z", title="Transmission Φ_B")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
     display(plt)
 end
@@ -466,63 +447,63 @@ main()
 
 
 
-using Optim
+# using Optim
 
-# Define the number of grid points
-number_of_gridpoints_in_z = 2000
+# # Define the number of grid points
+# number_of_gridpoints_in_z = 2000
 
-# Initial parameters
-initial_Lambda = fill(15.0, number_of_gridpoints_in_z)  # Spatial frequency
-initial_delta = zeros(number_of_gridpoints_in_z)        # Detuning parameter
-initial_kappa = fill(1.0, number_of_gridpoints_in_z)    # Coupling between modes
-initial_beta = LinRange(0, 10, number_of_gridpoints_in_z)  # Propagation constant
+# # Initial parameters
+# initial_Lambda = fill(15.0, number_of_gridpoints_in_z)  # Spatial frequency
+# initial_delta = zeros(number_of_gridpoints_in_z)        # Detuning parameter
+# initial_kappa = fill(1.0, number_of_gridpoints_in_z)    # Coupling between modes
+# initial_beta = LinRange(0, 10, number_of_gridpoints_in_z)  # Propagation constant
 
-# Create the parameter matrix
-params = [initial_Lambda; initial_delta; initial_kappa; initial_beta]
+# # Create the parameter matrix
+# params = [initial_Lambda; initial_delta; initial_kappa; initial_beta]
 
-# Define the cost function
-function cost_function(params_vector)
-    # Reshape the parameter vector back to the matrix
-    params_matrix = reshape(params_vector, (4, number_of_gridpoints_in_z))
+# # Define the cost function
+# function cost_function(params_vector)
+#     # Reshape the parameter vector back to the matrix
+#     params_matrix = reshape(params_vector, (4, number_of_gridpoints_in_z))
     
-    # Extract parameters
-    Lambda_values = params_matrix[1, :]
-    # delta_values = params_matrix[2, :]
-    kappa_values = params_matrix[3, :]
-    beta_values = params_matrix[4, :]
+#     # Extract parameters
+#     Lambda_values = params_matrix[1, :]
+#     # delta_values = params_matrix[2, :]
+#     kappa_values = params_matrix[3, :]
+#     beta_values = params_matrix[4, :]
 
-    r, A, B = get_r_of_mode_a(δ, L)                                                                 # Alter to take in Lambda_values, delta_values, beta, kappa etc....
-    input_pulse_amplitude_fd = sech.(real.(δ)) # input amplitude in frequency domain
-    input_pulse_phase_fd = sin.(real.(δ)) # input phase in frequency domain
+#     r, A, B = get_r_of_mode_a(δ, L)                                                                 # Alter to take in Lambda_values, delta_values, beta, kappa etc....
+#     input_pulse_amplitude_fd = sech.(real.(δ)) # input amplitude in frequency domain
+#     input_pulse_phase_fd = sin.(real.(δ)) # input phase in frequency domain
 
 
-    # Run the simulation (pseudo-code, replace with your actual simulation function)
-    # A_calculated = simulate_waveguide(Lambda_values, delta_values, kappa_values, beta_values)
-    A_calculated = abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end])))
+#     # Run the simulation (pseudo-code, replace with your actual simulation function)
+#     # A_calculated = simulate_waveguide(Lambda_values, delta_values, kappa_values, beta_values)
+#     A_calculated = abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end])))
 
-    # Define the target output at z = L, here just a placeholder
-    # A_target = exp(-1im * π * L)
-    A_target = tanh.(5*exp.(-((z_values .- L/2) / L * 5).^2))
+#     # Define the target output at z = L, here just a placeholder
+#     # A_target = exp(-1im * π * L)
+#     A_target = tanh.(5*exp.(-((z_values .- L/2) / L * 5).^2))
 
-    # Compute costs
-    C_smooth = sum((diff(Lambda_values) ./ diff(LinRange(0, L, number_of_gridpoints_in_z))).^2)
-    C_output = abs(A_calculated[end] - A_target)^2  # Ensure A_calculated calculates value at z = L
+#     # Compute costs
+#     C_smooth = sum((diff(Lambda_values) ./ diff(LinRange(0, L, number_of_gridpoints_in_z))).^2)
+#     C_output = abs(A_calculated[end] - A_target)^2  # Ensure A_calculated calculates value at z = L
 
-    α = 1.0  # Weight for smoothness
-    β = 5.0  # Weight for output match
-    return α * C_smooth + β * C_output
-end
+#     α = 1.0  # Weight for smoothness
+#     β = 5.0  # Weight for output match
+#     return α * C_smooth + β * C_output
+# end
 
-# Flatten the initial params matrix to pass to optimizer
-initial_params_vector = vec(params)
+# # Flatten the initial params matrix to pass to optimizer
+# initial_params_vector = vec(params)
 
-# Setup optimizer with L-BFGS and automatic differentiation
-opt_result = optimize(cost_function, initial_params_vector, LBFGS(), autodiff=:forward)
+# # Setup optimizer with L-BFGS and automatic differentiation
+# opt_result = optimize(cost_function, initial_params_vector, LBFGS(), autodiff=:forward)
 
-# Results
-optimized_params_matrix = reshape(Optim.minimizer(opt_result), (4, number_of_gridpoints_in_z))
-minimum_cost = Optim.minimum(opt_result)
+# # Results
+# optimized_params_matrix = reshape(Optim.minimizer(opt_result), (4, number_of_gridpoints_in_z))
+# minimum_cost = Optim.minimum(opt_result)
 
-println("Optimized Parameters Matrix:")
-println(optimized_params_matrix)
-println("Minimum cost achieved: $minimum_cost")
+# println("Optimized Parameters Matrix:")
+# println(optimized_params_matrix)
+# println("Minimum cost achieved: $minimum_cost")
