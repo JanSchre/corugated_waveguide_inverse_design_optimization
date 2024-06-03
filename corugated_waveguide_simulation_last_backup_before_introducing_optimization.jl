@@ -57,7 +57,7 @@ z_values = LinRange(-10, 10, number_of_gridpoints_in_z)  # Create a linear range
 # const δ::Array{ComplexF64, 1} = Float64.(new_z_values)
 
 #TODO: Decouple into beta and Lambda
-# δ = collect(-5:0.01:5)
+δ = collect(-5:0.01:5)
 beta_z(z) = z.^2
 Lambda_z(z) = 15*sin.(z)
 
@@ -74,7 +74,7 @@ function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 
 end
 
 # Initial conditions
-u0 = Array{ComplexF64, 2}(undef, (number_of_gridpoints_in_z(δ), 2))
+u0 = Array{ComplexF64, 2}(undef, (number_of_gridpoints_in_z, 2))
 u0[:, 1] .= 0.0
 u0[:, 2] .= 1.0
 
@@ -155,7 +155,7 @@ end
 
 function plot_delta_z(L)
     z = range(0, stop=L, length=number_of_gridpoints_in_z)
-    δz = beta_z(z) - Lambda_z(z)
+    δz = beta_z(z) - π./Lambda_z(z)
     plt = plot(z, δz, label="δ(z)", title="Plot of δ(z) from 0 to L=$L", xlabel="z", ylabel="δ(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_delta_z_$timestamp.png")
     display(plt)
@@ -208,7 +208,7 @@ function plot_phase_reflectivity_over_delta(L)
 
     r, A, B = get_r_of_mode_a(δ, L)
     phase_r = angle.(r) # (1001, 2, 501)
-    plt = plot(δ, phase_r[:,2,1], label="Φ_R(δ)", title="Phase of mode B over δ at z=0", xlabel="δ", ylabel="Phase Φ from R", legend=:top)
+    plt = plot(real(δ), phase_r[:,2,1], label="Φ_R(δ)", title="Phase of mode B over δ at z=0", xlabel="δ", ylabel="Phase Φ from R", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_phase_reflectivity_over_delta_$timestamp.png")
     display(plt)
 end

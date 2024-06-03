@@ -25,7 +25,7 @@ timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Global Parameters
 L = 5.0
-number_of_gridpoints_in_z = 2000
+number_of_gridpoints_in_z = 100
 
 # Define the function
 
@@ -52,23 +52,34 @@ kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
 
 
 # Grid of δ values #TODO: check subtility of generating δ values with Thibault
-z_values = LinRange(-10, 10, number_of_gridpoints_in_z)  # Create a linear range of z values
+# z_values = LinRange(-10, 10, number_of_gridpoints_in_z)  # Create a linear range of z values
 # new_z_values = delta_z.(z_values)  # Apply the function to each x value
 # const δ::Array{ComplexF64, 1} = Float64.(new_z_values)
 
 #TODO: Decouple into beta and Lambda
-# δ = collect(-5:0.01:5)
+δ = collect(-5:0.01:5)
+
+
+real_parts = LinRange(-5, 5, number_of_gridpoints_in_z)  # Real parts varying between -5 and 5
+imag_parts = zeros(number_of_gridpoints_in_z)  # Imaginary parts are all 0
+# Create the complex array
+# δ = real_parts .+ imag_parts*im
+
 beta_z(z) = z.^2
 Lambda_z(z) = 15*sin.(z)
 
-function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 2}, z)
-    κ = kappa_z(z)  # Kappa is dynamically computed at each z
-    δ = beta_z(z) - π./Lambda_z(z)
+function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 2}, p, z)
+    κ = p[1](z)  # kappa_z(z)  # Kappa is dynamically computed at each z
+    # β = p[2](z)  # beta_z(z) 
+    # Λ = p[3](z)  # Lambda_z(z)
+    
+    
     dA = @view du[:, 1]
     dB = @view du[:, 2]
     A = @view u[:, 1]
     B = @view u[:, 2]
-
+    
+    # Might be improved by using matrix operations instad of two separate equations
     @. dA = -1im * δ * A + κ * B
     @. dB = 1im * δ * B + conj(κ) * A
 end
@@ -78,9 +89,13 @@ u0 = Array{ComplexF64, 2}(undef, (number_of_gridpoints_in_z, 2))
 u0[:, 1] .= 0.0
 u0[:, 2] .= 1.0
 
+# delta_z(z) = beta_z(z) - π./Lambda_z(z)
 
-prob = ODEProblem(coupled_mode_equations!, u0, (0.0, L), δ)
-sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=0.01) 
+
+# p=(kappa_z, beta_z, Lambda_z, delta_z)
+p=(kappa_z, δ) 
+prob = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), p) 
+sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z) 
 
 u = sol.u # Dimensions of u: (different z values --> 100\saveat, 2000, 2)
 u = cat(u..., dims=3)
@@ -116,8 +131,8 @@ function get_r_of_mode_a(δ, L)
     u0[:, 1] .= 0.0
     u0[:, 2] .= 1.0
 
-    prob = ODEProblem(coupled_mode_equations!, u0, (0.0, L), δ)
-    sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=0.01)
+    prob = ODEProblem(coupled_mode_equations!, u0, (0.0, L))
+    sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z)
 
     u = sol.u
     u = cat(u..., dims=3)
@@ -472,7 +487,7 @@ function cost_function(params_vector)
     
     # Extract parameters
     Lambda_values = params_matrix[1, :]
-    delta_values = params_matrix[2, :]
+    # delta_values = params_matrix[2, :]
     kappa_values = params_matrix[3, :]
     beta_values = params_matrix[4, :]
 
@@ -486,7 +501,8 @@ function cost_function(params_vector)
     A_calculated = abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end])))
 
     # Define the target output at z = L, here just a placeholder
-    A_target = exp(-1im * π * L)
+    # A_target = exp(-1im * π * L)
+    A_target = tanh.(5*exp.(-((z_values .- L/2) / L * 5).^2))
 
     # Compute costs
     C_smooth = sum((diff(Lambda_values) ./ diff(LinRange(0, L, number_of_gridpoints_in_z))).^2)
