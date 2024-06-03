@@ -26,6 +26,7 @@ timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 # Global Parameters
 L = 5.0
 number_of_gridpoints_in_z = 100
+z_values = LinRange(-L, L, number_of_gridpoints_in_z)  # Create a linear range of z values
 
 # Function to compute κ(z) and δ(z)
 
@@ -38,7 +39,6 @@ kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
 delta_z(z) = z^2
 # delta_z(z) = z
 # Grid of δ values #TODO: check subtility of generating δ values with Thibault
-z_values = LinRange(-5, 5, number_of_gridpoints_in_z)  # Create a linear range of z values
 # const δ::Array{ComplexF64, 1} = Float64.(new_z_values)
 δ::Array{Float64, 1} = Float64.(delta_z.(z_values))  #TODO: Can δ be constant? 
 #TODO: Decouple into beta and Lambda
@@ -310,6 +310,103 @@ end
 
 
 
+
+
+
+
+
+
+
+# OPTIMIZATION
+
+using Optim, Interpolations
+
+# Define the number of grid points
+number_of_optimization_gridpoints_in_z = 100
+
+# Function to create an interpolation object and sample it
+function sample_kappa_z(L, number_of_optimization_gridpoints_in_z)
+    # Define the analytic function kappa_z(z)
+    kappa_z(z) = tanh.(5 .* exp.(-((z .- L/2) ./ (L * 5)).^2))
+
+    # Define the domain of z, for example from 0 to L
+    interpolation_points = collect(LinRange(0, L, number_of_optimization_gridpoints_in_z*5))  # Use a high-resolution grid for creating the interpolation <--- how hight should the resolution be?
+    sample_points = collect(LinRange(0, L, number_of_optimization_gridpoints_in_z))
+
+    # Evaluate kappa_z at these points
+    kappa_values = kappa_z(interpolation_points)
+
+    # Create the interpolation object
+    itp = interpolate((interpolation_points,), kappa_values, Gridded(Linear()))  # Linear interpolation
+
+    # Create an evenly spaced grid of N points within the domain
+    z_sample_points = LinRange(-L, L, number_of_optimization_gridpoints_in_z)
+
+    # Sample the interpolation object at these new points
+    sampled_kappa_values = itp.(sample_points)
+
+    # Optionally, plot the results to visualize the interpolation and sampling
+    plt = plot(interpolation_points, kappa_values, label="Sampled Points", marker=:circle, title= "Interpolation and Sampling of Κ", xlabel="z", ylabel="kappa_z(z)", legend=:top)
+    display(plt)
+    return sampled_kappa_values
+end
+
+    # Define the cost function
+    function cost_function(params_vector)
+        # Reshape the parameter vector back to the matrix
+        # params_matrix = reshape(params_vector, (4, number_of_gridpoints_in_z))
+        params_matrix = reshape(params_vector, (1, number_of_optimization_gridpoints_in_z)) # reshape(initial_params_vector, (length(optimization_params), number_of_gridpoints_in_z))
+        # print(typeof(params_matrix))
+        # Extract parameters
+        # Lambda_values = params_matrix[1, :]
+        # delta_values = params_matrix[2, :]
+        kappa_values = params_matrix[1, :]
+        # beta_values = params_matrix[4, :]
+
+        r, A, B = get_r_of_mode_a(δ, L)                                                                 # Alter to take in Lambda_values, delta_values, beta, kappa etc.... <-- sure? just need A and B from get_r_of_mode_a right?
+        # input_pulse_amplitude_fd = sech.(real.(δ)) # input amplitude in frequency domain
+        input_pulse_amplitude_fd = tanh.(5*exp.(-((z_values .- L/2) / L * 5).^2))
+        input_pulse_phase_fd = sin.(real.(δ)) # input phase in frequency domain
+
+
+        # Run the simulation (pseudo-code, replace with your actual simulation function)
+        # A_calculated = simulate_waveguide(Lambda_values, delta_values, kappa_values, beta_values)
+        A_calculated = abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end])))
+
+        # Define the target output at z = L, here just a placeholder
+        # A_target = exp(-1im * π * L)
+        A_target = tanh.(5*exp.(-((z_values .- L/2) / L * 5).^2))
+
+        # Compute costs
+        # C_smooth = sum((diff(Lambda_values) ./ diff(LinRange(0, L, number_of_gridpoints_in_z))).^2)
+        C_output = sum(A_calculated .- A_target).^2  # Ensure A_calculated calculates value at z = L
+
+        α = 1.0  # Weight for smoothness
+        β = 5.0  # Weight for output match
+        # return α * C_smooth + β * C_output
+        return β * C_output
+    end
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 function main()
     @time begin
         plot_kappa_z(L)
@@ -325,7 +422,38 @@ function main()
         plot_phase_after_transmission(L) 
         plot_amplitude_after_transmission(L)
         plot_input_vs_output_in_time_domain(L)
-        plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L)
+        # plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L)
+    
+        
+
+        
+        # Initial parameters
+        #initial_Lambda = fill(15.0, number_of_optimization_gridpoints_in_z)  # Spatial frequency
+        #initial_delta = zeros(number_of_optimization_gridpoints_in_z)        # Detuning parameter cannot be optimized independently of beta and Lambda
+        # initial_kappa = fill(1.0, number_of_optimization_gridpoints_in_z)    # Coupling between modes
+        initial_kappa = sample_kappa_z(L, number_of_optimization_gridpoints_in_z)    # Coupling between modes
+        #initial_beta = LinRange(0, 10, number_of_optimization_gridpoints_in_z)  # Propagation constant
+
+        # Create the parameter matrix
+        optimization_params = [initial_kappa]
+        # optimization_params = [initial_Lambda; initial_delta; initial_kappa; initial_beta]
+
+
+
+        # Flatten the initial optimization_params matrix to pass to optimizer
+        # initial_params_vector = vec(optimization_params)
+        initial_params_vector = vcat(optimization_params...)
+
+        # Setup optimizer with L-BFGS and automatic differentiation
+        opt_result = optimize(cost_function, initial_params_vector, LBFGS(), autodiff=:forward)
+
+        # Results
+        optimized_params_matrix = reshape(Optim.minimizer(opt_result), (length(optimization_params), number_of_optimization_gridpoints_in_z))
+        minimum_cost = Optim.minimum(opt_result)
+
+        println("Optimized Parameters Matrix:")
+        println(optimized_params_matrix)
+        println("Minimum cost achieved: $minimum_cost")
     end
 end
 
@@ -349,13 +477,13 @@ main()
 # using Optim, ForwardDiff, Interpolations
 
 # # Example function for Lambda(z) using parameter vector
-# # function Lambda_z(params, z)
-# #     # Simple interpolation or use of polynomial/spline based on params
-# #     # For simplicity, let's assume params directly represent Lambda(z) at grid points
-# #     return interp1(params, z)  # Define interp1 or use an appropriate interpolation function
+# # function Lambda_z(optimization_params, z)
+# #     # Simple interpolation or use of polynomial/spline based on optimization_params
+# #     # For simplicity, let's assume optimization_params directly represent Lambda(z) at grid points
+# #     return interp1(optimization_params, z)  # Define interp1 or use an appropriate interpolation function
 # # end
 
-# function Lambda_z(params, z)
+# function Lambda_z(optimization_params, z)
 #     # Create an interpolation object
 #     interp_distance = L / (number_of_gridpoints_in_z - 1)
 #     interpolation_points = 1:interp_distance:L
@@ -366,18 +494,18 @@ main()
 #     return itp(z)
 # end
 
-# function Lambda_z(params, z)
+# function Lambda_z(optimization_params, z)
 #     # Create an interpolation object
-#     interpolation_points = LinRange(1, L, length(params))
-#     itp = LinearInterpolation(interpolation_points, params)
+#     interpolation_points = LinRange(1, L, length(optimization_params))
+#     itp = LinearInterpolation(interpolation_points, optimization_params)
 
 #     # Interpolate the value at z
 #     return itp(z)
 # end
 
 # # Derivative of Lambda(z) for smoothness cost calculation
-# # function derivative_Lambda_z(params, z_values)
-# #     Lambda_values = Lambda_z(params, z_values)
+# # function derivative_Lambda_z(optimization_params, z_values)
+# #     Lambda_values = Lambda_z(optimization_params, z_values)
 # #     dLambda_dz = diff(Lambda_values) ./ diff(z_values)
 # #     return dLambda_dz
 # # end
@@ -405,18 +533,18 @@ main()
 # # plot!(z_values, κz)
 # # Cost function accepting parameter vector
 
-# function cost_function(params)
+# function cost_function(optimization_params)
 #     z_values = LinRange(1, L, number_of_gridpoints_in_z)
 #     r, A, B = get_r_of_mode_a(δ, L)
 #     input_pulse_amplitude_fd = sech.(real.(δ)) # input amplitude in frequency domain
 #     input_pulse_phase_fd = sin.(real.(δ)) # input phase in frequency domain
 
 #     # Recompute Lambda(z) with current parameters
-#     Lambda_values = Lambda_z(params, z_values)
+#     Lambda_values = Lambda_z(optimization_params, z_values)
     
 #     # Re-run simulation with new Lambda(z) to get A_calculated at z = L
 #     # Simulate the waveguide (pseudo-code, replace with actual function call)
-#     # A_calculated = simulate_waveguide(params)  # You need to define this based on your simulation
+#     # A_calculated = simulate_waveguide(optimization_params)  # You need to define this based on your simulation
 #     A_calculated = abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end])))
 #     # Calculate costs
 #     C_smooth = sum((diff(Lambda_values) ./ diff(z_values)).^2)
@@ -445,65 +573,3 @@ main()
 
 
 
-
-
-# using Optim
-
-# # Define the number of grid points
-# number_of_gridpoints_in_z = 2000
-
-# # Initial parameters
-# initial_Lambda = fill(15.0, number_of_gridpoints_in_z)  # Spatial frequency
-# initial_delta = zeros(number_of_gridpoints_in_z)        # Detuning parameter
-# initial_kappa = fill(1.0, number_of_gridpoints_in_z)    # Coupling between modes
-# initial_beta = LinRange(0, 10, number_of_gridpoints_in_z)  # Propagation constant
-
-# # Create the parameter matrix
-# params = [initial_Lambda; initial_delta; initial_kappa; initial_beta]
-
-# # Define the cost function
-# function cost_function(params_vector)
-#     # Reshape the parameter vector back to the matrix
-#     params_matrix = reshape(params_vector, (4, number_of_gridpoints_in_z))
-    
-#     # Extract parameters
-#     Lambda_values = params_matrix[1, :]
-#     # delta_values = params_matrix[2, :]
-#     kappa_values = params_matrix[3, :]
-#     beta_values = params_matrix[4, :]
-
-#     r, A, B = get_r_of_mode_a(δ, L)                                                                 # Alter to take in Lambda_values, delta_values, beta, kappa etc....
-#     input_pulse_amplitude_fd = sech.(real.(δ)) # input amplitude in frequency domain
-#     input_pulse_phase_fd = sin.(real.(δ)) # input phase in frequency domain
-
-
-#     # Run the simulation (pseudo-code, replace with your actual simulation function)
-#     # A_calculated = simulate_waveguide(Lambda_values, delta_values, kappa_values, beta_values)
-#     A_calculated = abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end])))
-
-#     # Define the target output at z = L, here just a placeholder
-#     # A_target = exp(-1im * π * L)
-#     A_target = tanh.(5*exp.(-((z_values .- L/2) / L * 5).^2))
-
-#     # Compute costs
-#     C_smooth = sum((diff(Lambda_values) ./ diff(LinRange(0, L, number_of_gridpoints_in_z))).^2)
-#     C_output = abs(A_calculated[end] - A_target)^2  # Ensure A_calculated calculates value at z = L
-
-#     α = 1.0  # Weight for smoothness
-#     β = 5.0  # Weight for output match
-#     return α * C_smooth + β * C_output
-# end
-
-# # Flatten the initial params matrix to pass to optimizer
-# initial_params_vector = vec(params)
-
-# # Setup optimizer with L-BFGS and automatic differentiation
-# opt_result = optimize(cost_function, initial_params_vector, LBFGS(), autodiff=:forward)
-
-# # Results
-# optimized_params_matrix = reshape(Optim.minimizer(opt_result), (4, number_of_gridpoints_in_z))
-# minimum_cost = Optim.minimum(opt_result)
-
-# println("Optimized Parameters Matrix:")
-# println(optimized_params_matrix)
-# println("Minimum cost achieved: $minimum_cost")
