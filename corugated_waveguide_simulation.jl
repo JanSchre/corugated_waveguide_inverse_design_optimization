@@ -25,8 +25,8 @@ timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Global Parameters
 L = 5.0
-number_of_gridpoints_in_z = 100
-z_values = LinRange(-0, L, number_of_gridpoints_in_z)  # Create a linear range of z values
+number_of_gridpoints_in_z = 1000
+z_values = LinRange(-L, L, number_of_gridpoints_in_z)  # Create a linear range of z values
 
 # Function to compute κ(z) and δ(z)
 
@@ -36,8 +36,8 @@ z_values = LinRange(-0, L, number_of_gridpoints_in_z)  # Create a linear range o
 # Flattop gaussian smooth window function
 kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
 
-delta_z(z) = z^2
-# delta_z(z) = z
+# delta_z(z) = z^2
+delta_z(z) = z
 # Grid of δ values #TODO: check subtility of generating δ values with Thibault
 # const δ::Array{ComplexF64, 1} = Float64.(new_z_values)
 δ::Array{Float64, 1} = Float64.(delta_z.(z_values))  #TODO: Can δ be constant? 
@@ -75,7 +75,7 @@ u0[:, 2] .= 1.0
 # p=(kappa_z, beta_z, Lambda_z, delta_z)
 # small scale simulation with only kappa_z and constant delta
 p=(kappa_z, δ) 
-prob = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), p) 
+prob = ODEProblem{true}(coupled_mode_equations!, u0, (-L, L), p) 
 sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z) 
 
 u = sol.u # Dimensions of u: (different z values --> 100\saveat, 2000, 2)
@@ -112,7 +112,7 @@ function get_r_of_mode_a(δ, L)
     u0[:, 1] .= 0.0
     u0[:, 2] .= 1.0
 
-    prob = ODEProblem(coupled_mode_equations!, u0, (0.0, L), p)
+    prob = ODEProblem(coupled_mode_equations!, u0, (-L, L), p)
     sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z)
 
     intermediate_kappa_values = p[1].(z_values)
@@ -135,7 +135,7 @@ function get_r_of_mode_a_for_all_z(δ, L)
     u0[:, 1] .= 0.0
     u0[:, 2] .= 1.0
 
-    prob = ODEProblem(coupled_mode_equations!, u0, (0.0, L), p)
+    prob = ODEProblem(coupled_mode_equations!, u0, (-L, L), p)
     sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z)
 
     u = sol.u
@@ -272,7 +272,7 @@ function plot_input_vs_output_in_time_domain(L) # B is the transmitted mode A th
     input_pulse_phase_fd = sin.(real.(δ)) # input phase in frequency domain
     #Amplitude
     plt = plot(abs2.(fftshift(fft(input_pulse_amplitude_fd))), label="input")
-    plt = plot(abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end]))) , label="output", title="Amplitude of reflected mode A after transmission", xlabel="time", ylabel="Amplitude")
+    plt = plot!(abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end]))) , label="output", title="Amplitude of reflected mode A after transmission", xlabel="time", ylabel="Amplitude")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\reflected_A_amplitude_input_vs_output_in_time_domain_$timestamp.png")
     display(plt)
 
@@ -352,8 +352,8 @@ function sample_kappa_z(L, number_of_optimization_gridpoints_in_z)
     kappa_z(z) = tanh.(5 .* exp.(-((z .- L/2) ./ (L * 5)).^2))
 
     # Define the domain of z, for example from 0 to L
-    interpolation_points = collect(LinRange(0, L, number_of_optimization_gridpoints_in_z*5))  # Use a high-resolution grid for creating the interpolation <--- how hight should the resolution be?
-    sample_points = collect(LinRange(0, L, number_of_optimization_gridpoints_in_z))
+    interpolation_points = collect(LinRange(-L, L, number_of_optimization_gridpoints_in_z*5))  # Use a high-resolution grid for creating the interpolation <--- how hight should the resolution be?
+    sample_points = collect(LinRange(-L, L, number_of_optimization_gridpoints_in_z))
 
     # Evaluate kappa_z at these points
     kappa_values = kappa_z(interpolation_points)
@@ -405,7 +405,7 @@ end
         display(plt)
 
         # Compute costs
-        # C_smooth = sum((diff(Lambda_values) ./ diff(LinRange(0, L, number_of_gridpoints_in_z))).^2)
+        # C_smooth = sum((diff(Lambda_values) ./ diff(LinRange(-L, L, number_of_gridpoints_in_z))).^2)
         C_output = sum(A_calculated .- A_target).^2  # Ensure A_calculated calculates value at z = L
 
         α = 1.0  # Weight for smoothness
@@ -455,41 +455,41 @@ function main()
     
 
         
-        # OPTIMIZATION - First attempt by Jan
+        # # OPTIMIZATION - First attempt by Jan
         
-        # Initial parameters
-        #initial_Lambda = fill(15.0, number_of_optimization_gridpoints_in_z)  # Spatial frequency
-        #initial_delta = zeros(number_of_optimization_gridpoints_in_z)        # Detuning parameter cannot be optimized independently of beta and Lambda
-        # initial_kappa = fill(1.0, number_of_optimization_gridpoints_in_z)    # Coupling between modes
-        initial_kappa = sample_kappa_z(L, number_of_optimization_gridpoints_in_z)    # Coupling between modes
-        #initial_beta = LinRange(0, 10, number_of_optimization_gridpoints_in_z)  # Propagation constant
+        # # Initial parameters
+        # #initial_Lambda = fill(15.0, number_of_optimization_gridpoints_in_z)  # Spatial frequency
+        # #initial_delta = zeros(number_of_optimization_gridpoints_in_z)        # Detuning parameter cannot be optimized independently of beta and Lambda
+        # # initial_kappa = fill(1.0, number_of_optimization_gridpoints_in_z)    # Coupling between modes
+        # initial_kappa = sample_kappa_z(L, number_of_optimization_gridpoints_in_z)    # Coupling between modes
+        # #initial_beta = LinRange(0, 10, number_of_optimization_gridpoints_in_z)  # Propagation constant
 
-        # Create the parameter matrix
-        optimization_params = [initial_kappa]
-        # optimization_params = [initial_Lambda; initial_delta; initial_kappa; initial_beta]
-
-
-
-        # Flatten the initial optimization_params matrix to pass to optimizer
-        # initial_params_vector = vec(optimization_params)
-        initial_params_vector = vcat(optimization_params...)
-
-        # Setup optimizer with L-BFGS and automatic differentiation
-        opt_result = optimize(cost_function, initial_params_vector, LBFGS(), autodiff=:forward)
-
-        # Results
-        optimized_params_matrix = reshape(Optim.minimizer(opt_result), (length(optimization_params), number_of_optimization_gridpoints_in_z))
-        minimum_cost = Optim.minimum(opt_result)
-
-        println("Optimized Parameters Matrix:")
-        println(optimized_params_matrix)
-        plt = plot(z_values, optimized_params_matrix', label="Κ", marker=:circle, title= "Optimized Κ-values", xlabel="z", ylabel="kappa_z(z)", legend=:top)
-        display(plt)
-        println("Minimum cost achieved: $minimum_cost")
+        # # Create the parameter matrix
+        # optimization_params = [initial_kappa]
+        # # optimization_params = [initial_Lambda; initial_delta; initial_kappa; initial_beta]
 
 
 
-        # OPTIMIZATION - Minimal working example by Thibault
+        # # Flatten the initial optimization_params matrix to pass to optimizer
+        # # initial_params_vector = vec(optimization_params)
+        # initial_params_vector = vcat(optimization_params...)
+
+        # # Setup optimizer with L-BFGS and automatic differentiation
+        # opt_result = optimize(cost_function, initial_params_vector, LBFGS(), autodiff=:forward)
+
+        # # Results
+        # optimized_params_matrix = reshape(Optim.minimizer(opt_result), (length(optimization_params), number_of_optimization_gridpoints_in_z))
+        # minimum_cost = Optim.minimum(opt_result)
+
+        # println("Optimized Parameters Matrix:")
+        # println(optimized_params_matrix)
+        # plt = plot(z_values, optimized_params_matrix', label="Κ", marker=:circle, title= "Optimized Κ-values", xlabel="z", ylabel="kappa_z(z)", legend=:top)
+        # display(plt)
+        # println("Minimum cost achieved: $minimum_cost")
+
+
+
+        # # OPTIMIZATION - Minimal working example by Thibault
 
 
 
