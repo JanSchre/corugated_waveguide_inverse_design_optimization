@@ -1,4 +1,9 @@
-# Minimal working example
+# what exactly is the definition of δ = δ₀ .- Δ(z)
+# why do the lb and ub definitions change from 0.0 and 2.0 to 0.0 and -2.0?
+# What is the problem with the phase heatmaps again?
+# In waveguide simulation: warum plt = heatmap(sort!(<<<<<<kappa_z(sol.t)>>>>>>>>>>>), sort!(real.(δ)), angle.(A), ylabel="δ", xlabel="z", title="Reflection Φ_A")?
+#TODO: Fix heatmap plotting
+
 using DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations
 using Optimization, OptimizationBBO
 
@@ -8,7 +13,7 @@ function coupled_mode_equations!(du::Array{ComplexF64,2}, u::Array{ComplexF64,2}
     # Unpack parameters
     κ, Δ, δ₀ = params
     κ = κ(z)        # Evaluate the coupling coefficient for the current position
-    δ = δ₀ .- Δ(z)   # Compute detuning as a function of the corrugation wavelength
+    δ = δ₀ .- Δ(z)   # Compute detuning 
 
     dA = @view du[:, 1]
     dB = @view du[:, 2]
@@ -57,21 +62,73 @@ function eval(u, p)
     return r, t
 end
 
+function get_A_and_B(p)
+
+    number_of_gridpoints_in_z = 1000
+
+    u0 = Array{ComplexF64, 2}(undef, (length(δ₀), 2))
+    u0[:, 1] .= 0.0
+    u0[:, 2] .= 1.0
+
+    prob = ODEProblem(coupled_mode_equations!, u0, (0, L), p)
+    sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z)
+
+    # intermediate_kappa_values = p[1].(z_values)
+    # plt1 = plot(z_values, intermediate_kappa_values, label="kappa values", marker=:circle, title= "intermediate kappa values plotted in get_r_of_mode_a", xlabel="z", ylabel="kappa_z(z)", legend=:top)
+    # display(plt1)
+    # # print(p[1].(z_values))
+
+    u = sol.u
+    u = cat(u..., dims=3)
+    r = u  ./ u[:,:,end]
+    A = u[:,1,:]./u[:,2,end]
+    B = u[:,2,:]./u[:,2,end]
+
+
+    δ₀ = p
+
+    # Defining interpolation functions for κ and Λ
+    κ = scale(interpolate(u[1:npts], BSpline(Cubic())), range(0, L, length=npts))
+    Δ = scale(interpolate(u[npts+1:end], BSpline(Cubic())), range(0, L, length=npts))
+
+    # Create the ODE problem
+    params = (κ, Δ, δ₀)
+    prob = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
+
+    # Only evaluate the solution a 0 and L (we only need the initial and final values)
+    sol = solve(prob, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob.tspan)
+
+    #Frage: How is sol.u defined here? 
+    print(size(sol.u[1])) # warum is size(sol.u[1]) = (121, 2) ??? 
+    print(size(sol.u[end][:, 1])) # Is this A? 
+    println(sol.u[end][:, 2])
+
+    # Transmission and reflection coefficients
+    # t = sol.u[1][:, 2] ./ sol.u[end][:, 2]
+    # r = sol.u[end][:, 1] ./ sol.u[end][:, 2]
+    # u = sol.u
+    # u = cat(u..., dims=3)
+
+    A = sol.u[end][:, 1]
+    B = sol.u[end][:, 2]
+
+    return A, B
+end
+
 i = 0
 
-function objective(u, p)
+function objective_reflection(u, p)
     """
     Objective function for the optimization problem
 
     u: Array - Optimization variables
     p: Array - Problem parameters
     """
-    # println(p)
     r, t = eval(u, p)
-
     global i += 1
+
     # Plot the difference between the reflection and the target
-    if i % 5000 == 0
+    if i % 500 == 0
         plt = plot(collect(-3:0.05:3), abs2.(abs2.(r)) .- target, label="Difference", legend=:top, title="Iteration $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(abs2.(r)), label="current reflection", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), target, label="target reflection", marker=:circle, linestyle=:dash)
@@ -81,6 +138,51 @@ function objective(u, p)
     # Cost function maybe pearson correlation instead of abs2 eucledian distance
     return sum(abs2.(abs2.(r) .- target))
 end
+
+function objective_transmission(u, p)
+    """
+    Objective function for the optimization problem
+
+    u: Array - Optimization variables
+    p: Array - Problem parameters
+    """
+    r, t = eval(u, p)
+    global i += 1
+
+    # Plot the difference between the reflection and the target
+    if i % 500 == 0
+        plt = plot(collect(-3:0.05:3), abs2.(abs2.(t)) .- target, label="Difference", legend=:top, title="Transmission - Iteration $i", xlabel="δ", ylabel="Amplitude")
+        plot!(collect(-3:0.05:3), abs2.(abs2.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.05:3), target, label="target transmission", marker=:circle, linestyle=:dash)
+        display(plt)
+    end
+
+    # Cost function maybe pearson correlation instead of abs2 eucledian distance
+    return sum(abs2.(abs2.(t) .- target))
+end
+
+function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is the transmitted mode A the reflected mode
+    A, B = get_A_and_B(p)
+    z_values = LinRange(-L, L, number_of_gridpoints_in_z)
+
+    plot(kappa_z(sol.t), label="κ(z)", xlabel="z", ylabel="κ")
+    #Amplitude
+    plt = heatmap(sort!(kappa_z(z_values)), sort!(real.(δ₀)), abs2.(A), ylabel="δ₀", xlabel="z", title="Reflection |A|^2")
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_reflection_amplitude_$timestamp.png")
+    display(plt)
+
+    plt = heatmap(sort!(kappa_z(z_values)), sort!(real.(δ₀)), abs2.(B), ylabel="δ₀", xlabel="z", title="Transmission |B|^2")
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_transmisson_amplitude_$timestamp.png")
+    display(plt)
+    #Phase
+    plt = heatmap(sort!(kappa_z(z_values)), sort!(real.(δ₀)), angle.(A), ylabel="δ₀", xlabel="z", title="Reflection Φ_A")
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
+    display(plt)
+    plt = heatmap(sort!(kappa_z(z_values)), sort!(real.(δ₀)), angle.(B), ylabel="δ₀", xlabel="z", title="Transmission Φ_B")
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
+    display(plt)
+end
+
 
 # The optimization variable(s)
 xκ = ones(npts)
@@ -99,7 +201,8 @@ lb[length(xκ)+1:end] .= -2
 ub[length(xκ)+1:end] .= 2
 
 # Sovle optimization problem
-prob = OptimizationProblem(objective, x0, p, lb=lb, ub=ub)
+# prob = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
+prob = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
 sol = solve(prob, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=60.0)
 
 
@@ -111,12 +214,23 @@ sol = solve(prob, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=60.0)
 h = plot(collect(-3:0.05:3), target, label="Target", xlabel="δ", ylabel="Amplitude", marker=:circle, linestyle=:dash)
 plot!(collect(-3:0.05:3), abs2.(eval(x0, p)[1]), label="Initial guess")
 plot!(collect(-3:0.05:3), abs2.(eval(sol.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
+display(h)
 
+# Transmission spectrum
+h = plot(collect(-3:0.05:3), target, label="Target", xlabel="δ", ylabel="Amplitude", marker=:circle, linestyle=:dash)
+plot!(collect(-3:0.05:3), abs2.(eval(x0, p)[2]), label="Initial guess")
+plot!(collect(-3:0.05:3), abs2.(eval(sol.u, p)[2]), label="Optimized", marker=:diamond, linestyle=:dot)
+display(h)
 
 # Plotting κ - Coupling coefficient as function of the position  
-h = plot(0:0.05:L, κ(0:0.05:L), xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized coupling coefficient")
+h = plot(0:0.05:L, κ(0:0.05:L), xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized coupling coefficient κ(z)")
 display(h)
 
-# Plotting Λ - Coupling coefficient as function of the position  
-h = plot(0:0.05:L, Δ(0:0.05:L), xlabel="z", ylabel="Λ(z)", marker=:cross, linestyle=:dot, label="Optimized corrugation wavelength")
+# Plotting Δ 
+h = plot(0:0.05:L, Δ(0:0.05:L), xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, label="Optimized Δ(z)")
 display(h)
+
+# Plotting heatmap over z and δ for phase and amplitude of mode A and B (reflection and transmission)
+# params = κ(0:0.05:L), Δ(0:0.05:L), δ₀
+params = (κ, Δ, δ₀)
+plot_heatmap_over_z_and_δ_for_transmission_and_reflection(params)
