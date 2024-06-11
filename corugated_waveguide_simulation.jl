@@ -26,7 +26,7 @@ timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 # Global Parameters
 L = 5.0
 number_of_gridpoints_in_z = 1000
-z_values = LinRange(-L, L, number_of_gridpoints_in_z)  # Create a linear range of z values
+z_values = LinRange(0, L, number_of_gridpoints_in_z)  # Create a linear range of z values
 
 # Function to compute κ(z) and δ(z)
 
@@ -37,12 +37,14 @@ z_values = LinRange(-L, L, number_of_gridpoints_in_z)  # Create a linear range o
 kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
 
 # delta_z(z) = z^2
-delta_z(z) = z
+# delta_z(z) = z
+
 # Grid of δ values #TODO: check subtility of generating δ values with Thibault
 # const δ::Array{ComplexF64, 1} = Float64.(new_z_values)
 δ::Array{Float64, 1} = Float64.(delta_z.(z_values))  #TODO: Can δ be constant? 
 #TODO: Decouple into beta and Lambda
-# δ = collect(-5:2L/number_of_gridpoints_in_z:5)
+# δ = collect(-5:(2L/number_of_gridpoints_in_z):5)
+δ = LinRange(-5, 5, 1000)
 
 beta_z(z) = z.^2
 Lambda_z(z) = 15*sin.(z)
@@ -75,7 +77,7 @@ u0[:, 2] .= 1.0
 # p=(kappa_z, beta_z, Lambda_z, delta_z)
 # small scale simulation with only kappa_z and constant delta
 p=(kappa_z, δ) 
-prob = ODEProblem{true}(coupled_mode_equations!, u0, (-L, L), p) 
+prob = ODEProblem{true}(coupled_mode_equations!, u0, (0, L), p) 
 sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z) 
 
 u = sol.u # Dimensions of u: (different z values --> 100\saveat, 2000, 2)
@@ -112,7 +114,7 @@ function get_r_of_mode_a(δ, L)
     u0[:, 1] .= 0.0
     u0[:, 2] .= 1.0
 
-    prob = ODEProblem(coupled_mode_equations!, u0, (-L, L), p)
+    prob = ODEProblem(coupled_mode_equations!, u0, (0, L), p)
     sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z)
 
     intermediate_kappa_values = p[1].(z_values)
@@ -137,7 +139,7 @@ function get_r_of_mode_a_for_all_z(δ, L)
     u0[:, 1] .= 0.0
     u0[:, 2] .= 1.0
 
-    prob = ODEProblem(coupled_mode_equations!, u0, (-L, L), p)
+    prob = ODEProblem(coupled_mode_equations!, u0, (0, L), p)
     sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z)
 
     u = sol.u
@@ -298,18 +300,18 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L) # B is th
     r, A, B = get_r_of_mode_a(δ, L)
     plot(kappa_z(sol.t), label="κ(z)", xlabel="z", ylabel="κ")
     #Amplitude
-    plt = heatmap(sort!(kappa_z(sol.t)), sort!(real.(δ)), abs2.(A), ylabel="δ", xlabel="z", title="Reflection |A|^2")
+    plt = heatmap(sort!(sol.t), sort!(real.(δ)), abs2.(A), ylabel="δ", xlabel="z", title="Reflection |A|^2")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_reflection_amplitude_$timestamp.png")
     display(plt)
 
-    plt = heatmap(sort!(kappa_z(sol.t)), sort!(real.(δ)), abs2.(B), ylabel="δ", xlabel="z", title="Transmission |B|^2")
+    plt = heatmap(sort!(sol.t), sort!(real.(δ)), abs2.(B), ylabel="δ", xlabel="z", title="Transmission |B|^2")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_transmisson_amplitude_$timestamp.png")
     display(plt)
     #Phase
-    plt = heatmap(sort!(kappa_z(sol.t)), sort!(real.(δ)), angle.(A), ylabel="δ", xlabel="z", title="Reflection Φ_A")
+    plt = heatmap(sort!(sol.t), sort!(real.(δ)), angle.(A), ylabel="δ", xlabel="z", title="Reflection Φ_A")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
     display(plt)
-    plt = heatmap(sort!(kappa_z(sol.t)), sort!(real.(δ)), angle.(B), ylabel="δ", xlabel="z", title="Transmission Φ_B")
+    plt = heatmap(sort!(sol.t), sort!(real.(δ)), angle.(B), ylabel="δ", xlabel="z", title="Transmission Φ_B")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
     display(plt)
 end

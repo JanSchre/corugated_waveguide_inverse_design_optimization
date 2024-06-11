@@ -1,8 +1,11 @@
 # what exactly is the definition of δ = δ₀ .- Δ(z)
+# --> centered around 0, corresponds to input wavenumbers δ₀, all in normalized units without offset
 # why do the lb and ub definitions change from 0.0 and 2.0 to 0.0 and -2.0?
 # What is the problem with the phase heatmaps again?
 # In waveguide simulation: warum plt = heatmap(sort!(<<<<<<kappa_z(sol.t)>>>>>>>>>>>), sort!(real.(δ)), angle.(A), ylabel="δ", xlabel="z", title="Reflection Φ_A")?
 #TODO: Fix heatmap plotting
+# --> need to alter save at position as in simulation and write function to extract A and B
+# heatmaps in simulation have a Problem! decouple delat and z!
 
 using DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations
 using Optimization, OptimizationBBO
@@ -29,7 +32,7 @@ end
 δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
 
 # Length of the waveguide
-L = 10.0
+L = 40.0
 
 # Inintial conditions
 u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
@@ -38,15 +41,15 @@ u0[:, 2] .= 1.0
 
 # Target reflection coefficient (intensity reflection coefficient)
 # target = abs.(collect(-3:0.05:3)) .< 1.0
-target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps
+target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
 # target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
 
 function eval(u, p)
     δ₀ = p
 
     # Defining interpolation functions for κ and Λ
-    κ = scale(interpolate(u[1:npts], BSpline(Cubic())), range(0, L, length=npts))
-    Δ = scale(interpolate(u[npts+1:end], BSpline(Cubic())), range(0, L, length=npts))
+    κ = scale(interpolate(u[1:npts], BSpline(Linear())), range(0, L, length=npts))
+    Δ = scale(interpolate(u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
 
     # Create the ODE problem
     params = (κ, Δ, δ₀)
@@ -96,7 +99,7 @@ function get_A_and_B(p)
     prob = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
 
     # Only evaluate the solution a 0 and L (we only need the initial and final values)
-    sol = solve(prob, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob.tspan)
+    sol = solve(prob, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob.tspan) # only save at prob.tspan need to alter for heatmaps
 
     #Frage: How is sol.u defined here? 
     print(size(sol.u[1])) # warum is size(sol.u[1]) = (121, 2) ??? 
@@ -129,14 +132,14 @@ function objective_reflection(u, p)
 
     # Plot the difference between the reflection and the target
     if i % 500 == 0
-        plt = plot(collect(-3:0.05:3), abs2.(abs2.(r)) .- target, label="Difference", legend=:top, title="Iteration $i", xlabel="δ", ylabel="Amplitude")
-        plot!(collect(-3:0.05:3), abs2.(abs2.(r)), label="current reflection", marker=:diamond, linestyle=:dot)
+        plt = plot(collect(-3:0.05:3), abs2.(r) .- target, label="Difference", legend=:top, title="Iteration $i", xlabel="δ", ylabel="Amplitude")
+        plot!(collect(-3:0.05:3), abs2.(r)), label="current reflection", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), target, label="target reflection", marker=:circle, linestyle=:dash)
         display(plt)
     end
 
     # Cost function maybe pearson correlation instead of abs2 eucledian distance
-    return sum(abs2.(abs2.(r) .- target))
+    return sum(abs2.(abs2.(r) .- target)) # only two abs2 here for well behaved cost function --> smooth optim function 
 end
 
 function objective_transmission(u, p)
@@ -185,13 +188,16 @@ end
 
 
 # The optimization variable(s)
-xκ = ones(npts)
-xΛ = zeros(npts)
+xκ = 0.5*ones(npts)
+xΛ = zeros(npts) # should be \Delta here
+xΛ[1:20] .= -1.0
+xΛ[21:end .= -1.0
 x0 = vcat(xκ, xΛ)
 
 # Problem parameters (i.e. constant, the algo does not touch these values)
 p = δ₀
 
+# Coupling definition: look it up. between 0 and inf
 # Define bounds
 lb = Array{Float64}(undef, 1, length(xκ) + length(xΛ))
 ub = Array{Float64}(undef, 1, length(xκ) + length(xΛ))
@@ -201,14 +207,14 @@ lb[length(xκ)+1:end] .= -2
 ub[length(xκ)+1:end] .= 2
 
 # Sovle optimization problem
-# prob = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
-prob = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
-sol = solve(prob, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=60.0)
+prob = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
+# prob = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
+sol = solve(prob, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=180.0)
 
 
 # Extracting the optimized κ and Λ
-κ = scale(interpolate(sol.u[1:npts], BSpline(Cubic())), range(0, L, length=npts))
-Δ = scale(interpolate(sol.u[npts+1:end], BSpline(Cubic())), range(0, L, length=npts))
+κ = scale(interpolate(sol.u[1:npts], BSpline(Linear())), range(0, L, length=npts))
+Δ = scale(interpolate(sol.u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
 
 # Reflection spectrum
 h = plot(collect(-3:0.05:3), target, label="Target", xlabel="δ", ylabel="Amplitude", marker=:circle, linestyle=:dash)
@@ -222,6 +228,7 @@ plot!(collect(-3:0.05:3), abs2.(eval(x0, p)[2]), label="Initial guess")
 plot!(collect(-3:0.05:3), abs2.(eval(sol.u, p)[2]), label="Optimized", marker=:diamond, linestyle=:dot)
 display(h)
 
+# Plot actual points we are optimizing on into the results to avoid interpolation errors
 # Plotting κ - Coupling coefficient as function of the position  
 h = plot(0:0.05:L, κ(0:0.05:L), xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized coupling coefficient κ(z)")
 display(h)
