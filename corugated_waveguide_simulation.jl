@@ -41,7 +41,7 @@ kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
 
 # Grid of δ values #TODO: check subtility of generating δ values with Thibault
 # const δ::Array{ComplexF64, 1} = Float64.(new_z_values)
-δ::Array{Float64, 1} = Float64.(delta_z.(z_values))  #TODO: Can δ be constant? 
+# δ::Array{Float64, 1} = Float64.(delta_z.(z_values))  #TODO: Can δ be constant? 
 #TODO: Decouple into beta and Lambda
 # δ = collect(-5:(2L/number_of_gridpoints_in_z):5)
 δ = LinRange(-5, 5, 1000)
