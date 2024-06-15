@@ -51,6 +51,7 @@ Lambda_z(z) = 15*sin.(z)
 
 function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 2}, p, z)
     # coupled_mode_equations is called many times by ODEProblem and assigns Float64 values to κ, β, and Λ
+    # z = collect(LinRange(0, L, number_of_gridpoints_in_z))
     κ = p[1](z)  # kappa_z(z)  # Kappa is dynamically computed at each z
     # β = p[2](z)  # beta_z(z) 
     # Λ = p[3](z)  # Lambda_z(z)
@@ -129,7 +130,8 @@ function get_r_of_mode_a(δ, L)
     r = u  ./ u[:,:,end]
     A = u[:,1,:]./u[:,2,end]
     B = u[:,2,:]./u[:,2,end]
-
+    # println("size of A in get_r_of_mode_a: ", size(A))
+    # println("size of B in get_r_of_mode_a: ", size(A))
     return r, A, B
 end
 
@@ -300,6 +302,8 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L) # B is th
     r, A, B = get_r_of_mode_a(δ, L)
     plot(kappa_z(sol.t), label="κ(z)", xlabel="z", ylabel="κ")
     #Amplitude
+    println("size of sol.t inside plot_heatmap",size(sol.t))
+    println("size of real(δ) inside plot_heatmap",size(real.(δ)))
     plt = heatmap(sort!(sol.t), sort!(real.(δ)), abs2.(A), ylabel="δ", xlabel="z", title="Reflection |A|^2")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_reflection_amplitude_$timestamp.png")
     display(plt)
