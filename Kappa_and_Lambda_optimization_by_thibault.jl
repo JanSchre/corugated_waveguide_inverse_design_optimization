@@ -166,7 +166,7 @@ function objective_reflection(u, p)
     global i += 1
 
     # Plot intermediate steps of the optimization
-    if i % 100 == 0
+    if i % 1000 == 0
         # print individual plots
         p1 = plot(collect(-3:0.05:3), abs2.(r) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO) - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
