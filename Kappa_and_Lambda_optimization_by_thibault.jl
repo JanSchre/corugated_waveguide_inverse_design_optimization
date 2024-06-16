@@ -1,15 +1,22 @@
 # what exactly is the definition of δ = δ₀ .- Δ(z)
 # --> centered around 0, corresponds to input wavenumbers δ₀, all in normalized units without offset
-# why do the lb and ub definitions change from 0.0 and 2.0 to 0.0 and -2.0?
 # What is the problem with the phase heatmaps again?
-# In waveguide simulation: warum plt = heatmap(sort!(<<<<<<kappa_z(sol.t)>>>>>>>>>>>), sort!(real.(δ)), angle.(A), ylabel="δ", xlabel="z", title="Reflection Φ_A")?
-#TODO: Fix heatmap plotting
-# --> need to alter save at position as in simulation and write function to extract A and B
-# heatmaps in simulation have a Problem! decouple delat and z!
+
 
 using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations
 using Optimization, OptimizationBBO
 
+# Define the path to the folder where all plots will be saved
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Triple BBO 16.06.24 600s"
+# Function to ensure the plots folder exists, creates it if it doesn't
+function ensure_plots_folder_exists(path)
+    if !isdir(path)
+        mkpath(path)
+    end
+end
+
+# Ensure the plots folder exists
+ensure_plots_folder_exists(plots_folder_path)
 
 # Get the current date and time
 now = Dates.now()
@@ -69,7 +76,7 @@ function eval(u, p)
     κ_intermediate = κ(z_intermediate)
     Δ_intermediate = Δ(z_intermediate)
     δ₀_intermediate = collect(LinRange(-3,3,npts))
-    δ_intermediate = δ₀_intermediat .- Δ_intermediate
+    δ_intermediate = δ₀_intermediate .- Δ_intermediate
     # Create the ODE problem
     params = (κ, Δ, δ₀)
     prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
@@ -158,24 +165,21 @@ function objective_reflection(u, p)
     r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediat, z_intermediate  = eval(u, p)
     global i += 1
 
-    # Plot the difference between the reflection and the target
-    if i % 500 == 0
+    # Plot intermediate steps of the optimization
+    if i % 10 == 0
         # print individual plots
-        p1 = plot(collect(-3:0.05:3), abs2.(r) .- target, label="Difference", legend=:top, title="Iteration $i", xlabel="δ", ylabel="Amplitude")
+        p1 = plot(collect(-3:0.05:3), abs2.(r) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO) - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), target, label="target reflection", marker=:circle, linestyle=:dash)
-        p2 = plot(0:0.05:L, κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized coupling coefficient κ(z)")
-        p3 = plot(0:0.05:L, Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, label="Optimized Δ(z)")
-        plot!(0:0.05:L, δ₀_intermediat, xlabel="z", ylabel="δ₀(z)", marker=:cross, linestyle=:dot, label="Optimized δ₀(z)")
-        plot!(z_intermediate, δ_intermediate, xlabel="z", ylabel="δ(z)", marker=:cross, linestyle=:dot, label="Optimized δ(z)")
+        p2 = plot(LinRange(0,L,50), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
+        p3 = plot(LinRange(0,L,50), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
+        plot!(LinRange(0,L,50), δ₀_intermediat, xlabel="z", ylabel="δ₀(z)", marker=:cross, linestyle=:dot, label="Optimized δ₀(z)")
+        plot!(LinRange(0,L,50), δ_intermediate, xlabel="z", ylabel="δ(z)", marker=:cross, linestyle=:dot, label="Optimized δ(z)")
+        
         # Combine the plots into one figure with a 3x1 layout
-        triple_intermediat_plot = plot(p1, p2, p3, layout=(3, 1), size=(600, 800))
-
-        # Display the combined figure
-        savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\optimization intermediat steps\\optimization_triple_intermediat_step_$i.png")
+        triple_intermediat_plot = plot(p1, p2, p3, layout=(3, 1),  size=(600, 800))
+        savefig(plots_folder_path * "optimization_triple_intermediat_step_$i.png")
         display(triple_intermediat_plot)
-
-
     end
 
     # Cost function maybe pearson correlation instead of abs2 eucledian distance
@@ -197,7 +201,7 @@ function objective_transmission(u, p)
         plt = plot(collect(-3:0.05:3), abs2.(abs2.(t)) .- target, label="Difference", legend=:bottom, title="Transmission - Iteration $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(abs2.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), target, label="target transmission", marker=:circle, linestyle=:dash)
-        savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\optimization intermediat steps\\optimization_transmission_intermediat_step_$i.png")
+        savefig(plots_folder_path * "optimization_transmission_intermediat_step_$i.png")
         display(plt)
 
     end
@@ -242,18 +246,19 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is th
     display(plt)
     #Amplitude
     plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(A), ylabel="δ", xlabel="z", title="Reflection |A|^2")
-    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\optimization_heatmap_over_z_and_δ_for_reflection_amplitude_$timestamp.png")
+    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_amplitude_$timestamp.png")
     display(plt)
 
     plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(B), ylabel="δ", xlabel="z", title="Transmission |B|^2")
-    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\optimization_heatmap_over_z_and_δ_for_transmisson_amplitude_$timestamp.png")
+    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_amplitude_$timestamp.png")
     display(plt)
     #Phase
     plt = heatmap(sort!(z_values), sort!(real.(δ₀)), angle.(A), ylabel="δ", xlabel="z", title="Reflection Φ_A")
-    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\optimization_heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
+    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
     display(plt)
+
     plt = heatmap(sort!(z_values), sort!(real.(δ₀)), angle.(B), ylabel="δ", xlabel="z", title="Transmission Φ_B")
-    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\optimization_heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
+    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
     display(plt)
 end
 
@@ -280,7 +285,7 @@ ub[length(xκ)+1:end] .= 2
 # Sovle optimization problem
 prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
 # prob = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
-sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=20.0)
+sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=1800.0)
 
 
 # Extracting the optimized κ and Λ
