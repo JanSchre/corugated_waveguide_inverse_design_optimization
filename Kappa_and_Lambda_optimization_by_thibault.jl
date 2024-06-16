@@ -7,7 +7,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Triple BBO 16.06.24 600s"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Triple BBO 16.06.24 3000s"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -166,7 +166,7 @@ function objective_reflection(u, p)
     global i += 1
 
     # Plot intermediate steps of the optimization
-    if i % 10 == 0
+    if i % 100 == 0
         # print individual plots
         p1 = plot(collect(-3:0.05:3), abs2.(r) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO) - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
@@ -264,19 +264,22 @@ end
 
 
 # The optimization variable(s)
+# Initial guess for corrugation profile
 xκ = 0.5*ones(npts)
-xΛ = zeros(npts) # should be \Delta here
-xΛ[1:20] .= -1.0
-xΛ[21:end] .= -1.0
-x0 = vcat(xκ, xΛ)
+xΔ = zeros(npts) 
+npts_half = Int(npts*0.5)
+xΔ[1:npts_half-5] .= 1.0
+xΔ[npts_half-5+1:npts_half+1+5-1] .= 1.0
+xΔ[npts_half+1+5:end] .= -1.0
+x0 = vcat(xκ, xΔ)
 
 # Problem parameters (i.e. constant, the algo does not touch these values)
 p = δ₀
 
 # Coupling definition: look it up. between 0 and inf
 # Define bounds
-lb = Array{Float64}(undef, 1, length(xκ) + length(xΛ))
-ub = Array{Float64}(undef, 1, length(xκ) + length(xΛ))
+lb = Array{Float64}(undef, 1, length(xκ) + length(xΔ))
+ub = Array{Float64}(undef, 1, length(xκ) + length(xΔ))
 lb[1:length(xκ)] .= 0.0
 ub[1:length(xκ)] .= 2.0
 lb[length(xκ)+1:end] .= -2
@@ -285,7 +288,7 @@ ub[length(xκ)+1:end] .= 2
 # Sovle optimization problem
 prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
 # prob = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
-sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=1800.0)
+sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=3000.0)
 
 
 # Extracting the optimized κ and Λ
