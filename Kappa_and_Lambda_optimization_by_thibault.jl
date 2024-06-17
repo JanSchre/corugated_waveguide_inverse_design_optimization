@@ -22,7 +22,16 @@ ensure_plots_folder_exists(plots_folder_path)
 now = Dates.now()
 timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
+# Define the maximum time for the optimization
+max_time_optim = 1500 # seconds
+# Define the number of points in the optimization grid
 npts = 50
+
+# Range of detunings to cover
+δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
+
+# Length of the waveguide
+L = 20.0
 
 function coupled_mode_equations!(du::Array{ComplexF64,2}, u::Array{ComplexF64,2}, params, z)
     # Unpack parameters
@@ -30,9 +39,9 @@ function coupled_mode_equations!(du::Array{ComplexF64,2}, u::Array{ComplexF64,2}
     # z = 1.66666
 
     # κ = p[1](z)
-    # κ = κ.(z)        # Evaluate the coupling coefficient for the current position
-    κ = sin.(z)
-    δ = δ₀ .- Δ.(z)   # Compute detuning 
+    κ = κ(z)        # Evaluate the coupling coefficient for the current position
+    # κ = sin.(z)
+    δ = δ₀ .- Δ(z)   # Compute detuning 
 
     dA = @view du[:, 1]
     dB = @view du[:, 2]
@@ -49,11 +58,6 @@ function coupled_mode_equations!(du::Array{ComplexF64,2}, u::Array{ComplexF64,2}
     @. dB = 1im * δ * B + conj(κ) * A
 end
 
-# Range of detunings to cover
-δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
-
-# Length of the waveguide
-L = 10.0
 
 # Inintial conditions
 u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
@@ -71,12 +75,14 @@ function eval(u, p)
     # Defining interpolation functions for κ and Λ
     κ = scale(interpolate(u[1:npts], BSpline(Linear())), range(0, L, length=npts))
     Δ = scale(interpolate(u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
+    
     # z_values = collect(LinRange(0, npts, npts))
     z_intermediate = collect(LinRange(0, L, npts))
     κ_intermediate = κ(z_intermediate)
     Δ_intermediate = Δ(z_intermediate)
     δ₀_intermediate = collect(LinRange(-3,3,npts))
     δ_intermediate = δ₀_intermediate .- Δ_intermediate
+    
     # Create the ODE problem
     params = (κ, Δ, δ₀)
     prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
@@ -121,34 +127,6 @@ function get_A_and_B(p)
     println()
     println("size A inside get_r_of_mode_")
     print(size(A))
-    
-    #Frage: How is sol.u defined here? 
-    # print(size(sol.u[1])) # warum is size(sol.u[1]) = (121, 2) ??? 
-    # print(size(sol.u[end][:, 1])) # Is this A? 
-    # println(sol.u[end][:, 2])
-    
-    # δ₀ = p
-
-    # # Defining interpolation functions for κ and Λ
-    # κ = scale(interpolate(u[1:npts], BSpline(Cubic())), range(0, L, length=npts))
-    # Δ = scale(interpolate(u[npts+1:end], BSpline(Cubic())), range(0, L, length=npts))
-
-    # # Create the ODE problem
-    # params = (κ, Δ, δ₀)
-    # prob = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
-
-    # # Only evaluate the solution a 0 and L (we only need the initial and final values)
-    # sol = solve(prob, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob.tspan) # only save at prob.tspan need to alter for heatmaps
-
-
-    # Transmission and reflection coefficients
-    # t = sol.u[1][:, 2] ./ sol.u[end][:, 2]
-    # r = sol.u[end][:, 1] ./ sol.u[end][:, 2]
-    # u = sol.u
-    # u = cat(u..., dims=3)
-
-    # A = sol.u[end][:, 1]
-    # B = sol.u[end][:, 2]
 
     return A, B
 end
@@ -265,12 +243,14 @@ end
 
 # The optimization variable(s)
 # Initial guess for corrugation profile
-xκ = 0.5*ones(npts)
+xκ = 1.5*ones(npts)
 xΔ = zeros(npts) 
 npts_half = Int(npts*0.5)
-xΔ[1:npts_half-5] .= 1.0
-xΔ[npts_half-5+1:npts_half+1+5-1] .= 1.0
-xΔ[npts_half+1+5:end] .= -1.0
+# xΔ[1:npts_half-5] .= 1.0
+# xΔ[npts_half-5+1:npts_half+1+5-1] .= 1.0
+# xΔ[npts_half+1+5:end] .= -1.0
+# xΔ[1:npts_half] .= 1.0
+# xΔ[npts_half+1:end] .= -1.0
 x0 = vcat(xκ, xΔ)
 
 # Problem parameters (i.e. constant, the algo does not touch these values)
@@ -288,7 +268,7 @@ ub[length(xκ)+1:end] .= 2
 # Sovle optimization problem
 prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
 # prob = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
-sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=3000.0)
+sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
 
 
 # Extracting the optimized κ and Λ
@@ -299,6 +279,7 @@ sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtim
 h = plot(collect(-3:0.05:3), target, label="Target", xlabel="δ", ylabel="Amplitude", marker=:circle, linestyle=:dash)
 plot!(collect(-3:0.05:3), abs2.(eval(x0, p)[1]), label="Initial guess")
 plot!(collect(-3:0.05:3), abs2.(eval(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
+savefig(plots_folder_path * "optimization_target_initial_guess_$timestamp.png")
 display(h)
 
 # # Transmission spectrum
