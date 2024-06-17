@@ -7,7 +7,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Triple BBO 16.06.24 3000s"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Two_Bandgaps_BBO_17.06.24_800s_kappa_const_1point4_delta_const_zero_v1/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -23,7 +23,7 @@ now = Dates.now()
 timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-max_time_optim = 1500 # seconds
+max_time_optim = 800 # seconds
 # Define the number of points in the optimization grid
 npts = 50
 
@@ -36,11 +36,7 @@ L = 20.0
 function coupled_mode_equations!(du::Array{ComplexF64,2}, u::Array{ComplexF64,2}, params, z)
     # Unpack parameters
     κ, Δ, δ₀ = params
-    # z = 1.66666
-
-    # κ = p[1](z)
     κ = κ(z)        # Evaluate the coupling coefficient for the current position
-    # κ = sin.(z)
     δ = δ₀ .- Δ(z)   # Compute detuning 
 
     dA = @view du[:, 1]
@@ -53,6 +49,7 @@ function coupled_mode_equations!(du::Array{ComplexF64,2}, u::Array{ComplexF64,2}
     # print(size(κ))
     # print(size(A))
     # print(size(B))
+
     # Compute RHS of the coupled mode equations
     @. dA = -1im * δ * A + κ * B
     @. dB = 1im * δ * B + conj(κ) * A
@@ -69,7 +66,7 @@ u0[:, 2] .= 1.0
 target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
 # target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
 
-function eval(u, p)
+function eval_reflection(u, p)
     δ₀ = p
 
     # Defining interpolation functions for κ and Λ
@@ -80,8 +77,37 @@ function eval(u, p)
     z_intermediate = collect(LinRange(0, L, npts))
     κ_intermediate = κ(z_intermediate)
     Δ_intermediate = Δ(z_intermediate)
-    δ₀_intermediate = collect(LinRange(-3,3,npts))
-    δ_intermediate = δ₀_intermediate .- Δ_intermediate
+    # δ₀_intermediate = collect(LinRange(-3,3,npts))
+    # δ_intermediate = δ₀_intermediate .- Δ_intermediate
+    
+    # Create the ODE problem
+    params = (κ, Δ, δ₀)
+    prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
+
+    # Only evaluate the solution a 0 and L (we only need the initial and final values)
+    sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan)
+
+    # Transmission and reflection coefficients
+    # t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2]
+    r = sol_coupled_modes.u[end][:, 1] ./ sol_coupled_modes.u[end][:, 2]
+
+    # return r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediate, z_intermediate
+    return r, κ_intermediate, Δ_intermediate
+end
+
+function eval_transmission(u, p)
+    δ₀ = p
+
+    # Defining interpolation functions for κ and Λ
+    κ = scale(interpolate(u[1:npts], BSpline(Linear())), range(0, L, length=npts))
+    Δ = scale(interpolate(u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
+    
+    # z_values = collect(LinRange(0, npts, npts))
+    z_intermediate = collect(LinRange(0, L, npts))
+    κ_intermediate = κ(z_intermediate)
+    Δ_intermediate = Δ(z_intermediate)
+    # δ₀_intermediate = collect(LinRange(-3,3,npts))
+    # δ_intermediate = δ₀_intermediate .- Δ_intermediate
     
     # Create the ODE problem
     params = (κ, Δ, δ₀)
@@ -92,9 +118,10 @@ function eval(u, p)
 
     # Transmission and reflection coefficients
     t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2]
-    r = sol_coupled_modes.u[end][:, 1] ./ sol_coupled_modes.u[end][:, 2]
+    # r = sol_coupled_modes.u[end][:, 1] ./ sol_coupled_modes.u[end][:, 2]
 
-    return r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediate, z_intermediate
+    # return r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediate, z_intermediate
+    return t, κ_intermediate, Δ_intermediate
 end
 
 function get_A_and_B(p)
@@ -110,18 +137,10 @@ function get_A_and_B(p)
     prob_coupled_modes_all_z = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), p)
     sol_coupled_modes_all_z = solve(prob_coupled_modes_all_z, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z_for_heatmap)
 
-    # print(sol_coupled_modes_all_z.t)
-    
-    # intermediate_kappa_values = p[1].(z_values)
-    # plt1 = plot(z_values, intermediate_kappa_values, label="kappa values", marker=:circle, title= "intermediate kappa values plotted in get_r_of_mode_a", xlabel="z", ylabel="kappa_z(z)", legend=:top)
-    # display(plt1)
-    # # print(p[1].(z_values))
-
     u = sol_coupled_modes_all_z.u
     println("print size of u")
     print(size(u))
     u = cat(u..., dims=3)
-    # r = u  ./ u[:,:,end]
     A = u[:,1,:]./u[:,2,end]
     B = u[:,2,:]./u[:,2,end]
     println()
@@ -135,28 +154,27 @@ i = 0
 
 function objective_reflection(u, p)
     """
-    Objective function for the optimization problem
+    Objective function for the optimization problem for the reflection
 
     u: Array - Optimization variables
     p: Array - Problem parameters
     """
-    r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediat, z_intermediate  = eval(u, p)
+    r, κ_intermediate, Δ_intermediate  = eval_reflection(u, p)
     global i += 1
 
     # Plot intermediate steps of the optimization
-    if i % 1000 == 0
+    if i % 100 == 0
         # print individual plots
-        p1 = plot(collect(-3:0.05:3), abs2.(r) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO) - Iter $i", xlabel="δ", ylabel="Amplitude")
+        p1 = plot(collect(-3:0.05:3), abs2.(r) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), target, label="target reflection", marker=:circle, linestyle=:dash)
         p2 = plot(LinRange(0,L,50), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
         p3 = plot(LinRange(0,L,50), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
-        plot!(LinRange(0,L,50), δ₀_intermediat, xlabel="z", ylabel="δ₀(z)", marker=:cross, linestyle=:dot, label="Optimized δ₀(z)")
-        plot!(LinRange(0,L,50), δ_intermediate, xlabel="z", ylabel="δ(z)", marker=:cross, linestyle=:dot, label="Optimized δ(z)")
+        
         
         # Combine the plots into one figure with a 3x1 layout
         triple_intermediat_plot = plot(p1, p2, p3, layout=(3, 1),  size=(600, 800))
-        savefig(plots_folder_path * "optimization_triple_intermediat_step_$i.png")
+        savefig(plots_folder_path * "optimization_triple_intermediat_step_reflection_$i.png")
         display(triple_intermediat_plot)
     end
 
@@ -166,27 +184,34 @@ end
 
 function objective_transmission(u, p)
     """
-    Objective function for the optimization problem
+    Objective function for the optimization problem for the transmission
 
     u: Array - Optimization variables
     p: Array - Problem parameters
     """
-    r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediat, z_intermediate = eval(u, p)
+    t, κ_intermediate, Δ_intermediate = eval_transmission(u, p)
     global i += 1
 
-    # Plot the difference between the reflection and the target
-    if i % 500 == 0
-        plt = plot(collect(-3:0.05:3), abs2.(abs2.(t)) .- target, label="Difference", legend=:bottom, title="Transmission - Iteration $i", xlabel="δ", ylabel="Amplitude")
-        plot!(collect(-3:0.05:3), abs2.(abs2.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
+    # Plot intermediate steps of the optimization
+    if i % 100 == 0
+        # print individual plots
+        p1 = plot(collect(-3:0.05:3), abs2.(t) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO) transmission - Iter $i", xlabel="δ", ylabel="Amplitude")
+        plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), target, label="target transmission", marker=:circle, linestyle=:dash)
-        savefig(plots_folder_path * "optimization_transmission_intermediat_step_$i.png")
-        display(plt)
-
+        p2 = plot(LinRange(0,L,50), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
+        p3 = plot(LinRange(0,L,50), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
+        
+        
+        # Combine the plots into one figure with a 3x1 layout
+        triple_intermediat_plot = plot(p1, p2, p3, layout=(3, 1),  size=(600, 800))
+        savefig(plots_folder_path * "optimization_triple_intermediat_step_transmission_$i.png")
+        display(triple_intermediat_plot)
     end
 
     # Cost function maybe pearson correlation instead of abs2 eucledian distance
-    return sum(abs2.(abs2.(t) .- target))
+    return sum(abs2.(abs2.(t) .- target)) # only two abs2 here for well behaved cost function --> smooth optim function 
 end
+
 
 function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is the transmitted mode A the reflected mode
     A, B = get_A_and_B(p)
@@ -218,10 +243,6 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is th
     println("size of real.(δ) in plot_heat")
     print(size(real.(δ)))
 
-    plt = plot(z_values,δ, label="δ(z)", xlabel="z", ylabel="detuning")
-    plot!(z_values,δ₀, label="δ₀(z)", xlabel="z", ylabel="detuning")
-    plot!(z_values, sort(Δ), label="Δ(z)", xlabel="z", ylabel="Δ")
-    display(plt)
     #Amplitude
     plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(A), ylabel="δ", xlabel="z", title="Reflection |A|^2")
     savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_amplitude_$timestamp.png")
@@ -243,7 +264,7 @@ end
 
 # The optimization variable(s)
 # Initial guess for corrugation profile
-xκ = 1.5*ones(npts)
+xκ = 1.4*ones(npts)
 xΔ = zeros(npts) 
 npts_half = Int(npts*0.5)
 # xΔ[1:npts_half-5] .= 1.0
@@ -277,8 +298,8 @@ sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtim
 
 # Reflection spectrum
 h = plot(collect(-3:0.05:3), target, label="Target", xlabel="δ", ylabel="Amplitude", marker=:circle, linestyle=:dash)
-plot!(collect(-3:0.05:3), abs2.(eval(x0, p)[1]), label="Initial guess")
-plot!(collect(-3:0.05:3), abs2.(eval(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
+plot!(collect(-3:0.05:3), abs2.(eval_reflection(x0, p)[1]), label="Initial guess")
+plot!(collect(-3:0.05:3), abs2.(eval_reflection(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_target_initial_guess_$timestamp.png")
 display(h)
 
