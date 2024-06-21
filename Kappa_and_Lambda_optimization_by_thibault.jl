@@ -1,11 +1,12 @@
 #FRAGEN:
 # Should we start testing the stability of the optimization algorithm? And plot like 5 runs at once? or at a later stage?
+# Do we wnat the structure to be as short as possible?
 
 using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Two_Bandgaps_BBO_21.06.24_smoothness_V4_600s_kappa_const_2_delta_const_zero_L_20_/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Four_Bandgaps_BBO_21.06.24_smoothness_V3_3000s_kappa_const_2_delta_const_zero_L_40_V1/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -21,7 +22,7 @@ now = Dates.now()
 timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-max_time_optim = 600 # seconds
+max_time_optim = 3000 # seconds
 # Define the number of points in the optimization grid
 npts = 50
 
@@ -29,7 +30,7 @@ npts = 50
 δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
 
 # Length of the waveguide
-L = 20.0
+L = 40.0
 
 # Define a global array for the objective function values 
 global objective_function_values_diff_to_target = []
@@ -68,9 +69,9 @@ u0[:, 2] .= 1.0
 ## One bandgap
 # target = abs.(collect(-3:0.05:3)) .< 1.0
 ## Two bandgaps
-target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
+# target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
 ## Three bandgaps
-# target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) # three bandgaps
+target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
 # target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
 
 function eval_reflection(u, p)
@@ -208,14 +209,14 @@ function objective_reflection(u, p)
     
     # diff to target condition 
     objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
-    # smoothness condition V1
+    # smoothness condition V1 w2 ~ 0.25
     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
-    # smoothness condition V2
+    # smoothness condition V2 w2 ~ 10
     # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
-    # # smoothness condition V3
-    # objective_function_value_smoothness_condition = curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
-    # # smoothness condition V4
-    objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
+    # # smoothness condition V3 w2 ~ 8
+    objective_function_value_smoothness_condition = curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+    # # smoothness condition V4 
+    # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
     # # smoothness condition V5
     # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
 
@@ -242,7 +243,7 @@ function objective_reflection(u, p)
 
     #Define weights for the cost functions
     w1 = 1
-    w2 = 0.25
+    w2 = 8 #8 #10 #0.25
 
     # Cost function maybe pearson correlation instead of abs2 eucledian distance
     return w1*objective_function_value_diff_to_target + w2*objective_function_value_smoothness_condition # only two abs2 here for well behaved cost function --> smooth optim function 
@@ -401,3 +402,29 @@ display(h)
 δ₀_heatmap = collect(LinRange(-3,3,1000))
 params = (κ, Δ, δ₀_heatmap)
 plot_heatmap_over_z_and_δ_for_transmission_and_reflection(params)
+
+# Save the script and the last values of the arrays to a .txt file
+# Step 1: Read the entire script file
+script_filename = "Kappa_and_Lambda_optimization_by_thibault.jl"
+script_content = read(script_filename, String)
+
+# Step 2: Access the last elements of the arrays
+last_value_diff_to_target = objective_function_values_diff_to_target[end]
+last_value_smoothness_condition = objective_function_values_smoothness_condition[end]
+
+# Step 3: Write to a .txt file
+output_filename = joinpath(plots_folder_path, "script_and_last_values.txt")
+
+open(output_filename, "w") do file
+    # Write the script content
+    write(file, script_content)
+    
+    # Append the last values of the arrays
+    write(file, "\n\n# Last values of the arrays\n")
+    write(file, "Last value of objective_function_values_diff_to_target: $last_value_diff_to_target\n")
+    write(file, "Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
+end
+
+println("Script and last values saved to $output_filename")
+println("Last value of objective_function_values_diff_to_target: $last_value_diff_to_target\n")
+println("Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
