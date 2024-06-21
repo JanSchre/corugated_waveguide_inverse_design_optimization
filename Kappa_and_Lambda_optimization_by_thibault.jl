@@ -2,7 +2,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Three_Bandgaps_BBO_17.06.24_5000s_kappa_const_2_delta_const_zero_L_40_v3/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Two_Bandgaps_BBO_21.06.24_smoothness_V1_600s_kappa_const_2_delta_const_zero_L_20_/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -18,7 +18,7 @@ now = Dates.now()
 timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-max_time_optim = 5000 # seconds
+max_time_optim = 500 # seconds
 # Define the number of points in the optimization grid
 npts = 50
 
@@ -26,7 +26,7 @@ npts = 50
 δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
 
 # Length of the waveguide
-L = 40.0
+L = 20.0
 
 # Define a global array for the objective function values 
 global objective_function_values_diff_to_target = []
@@ -160,10 +160,10 @@ function derivative_smoothness(x::Vector)
     return mean(abs.(dx))  # Return the mean absolute derivative as a smoothness measure
 end
 
-function curvature_smoothness(x::Vector)
-    d2x = diff(x, 2)  # Calculate the second discrete derivative
-    return mean(abs.(d2x))  # Return the mean absolute second derivative
-end
+# function curvature_smoothness(x::Vector)
+#     d2x = diff(x, 2)  # Calculate the second discrete derivative
+#     return mean(abs.(d2x))  # Return the mean absolute second derivative
+# end
 
 function variation_coefficient(x::Vector)
     dx = diff(x)
@@ -228,14 +228,20 @@ function objective_reflection(u, p)
         p2 = plot(LinRange(0,L,50), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
         p3 = plot(LinRange(0,L,50), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
         p4 = plot(objective_function_values_diff_to_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
-        
+        p5 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+
         # Combine the plots into one figure with a 3x1 layout
-        intermediate_plot_combined = plot(p1, p2, p3, p4, layout=(4, 1),  size=(600, 800))
+        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, layout=(5, 1),  size=(600, 1000))
         savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
         display(intermediate_plot_combined)
     end
+
+    #Define weights for the cost functions
+    w1 = 1
+    w2 = 0.25
+
     # Cost function maybe pearson correlation instead of abs2 eucledian distance
-    return objective_function_value_diff_to_target, objective_function_value_smoothness_condition # only two abs2 here for well behaved cost function --> smooth optim function 
+    return w1*objective_function_value_diff_to_target + w2*objective_function_value_smoothness_condition # only two abs2 here for well behaved cost function --> smooth optim function 
 end
 
 function objective_transmission(u, p)
