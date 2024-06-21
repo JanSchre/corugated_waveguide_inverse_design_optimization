@@ -2,7 +2,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Two_Bandgaps_BBO_21.06.24_smoothness_V2_600s_kappa_const_2_delta_const_zero_L_20_/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Two_Bandgaps_BBO_21.06.24_smoothness_V3_600s_kappa_const_2_delta_const_zero_L_20_/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
