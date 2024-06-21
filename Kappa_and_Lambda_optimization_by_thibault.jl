@@ -2,7 +2,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Two_Bandgaps_BBO_21.06.24_smoothness_V1_600s_kappa_const_2_delta_const_zero_L_20_/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Two_Bandgaps_BBO_21.06.24_smoothness_V2_600s_kappa_const_2_delta_const_zero_L_20_/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -18,7 +18,7 @@ now = Dates.now()
 timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-max_time_optim = 500 # seconds
+max_time_optim = 600 # seconds
 # Define the number of points in the optimization grid
 npts = 50
 
@@ -65,9 +65,9 @@ u0[:, 2] .= 1.0
 ## One bandgap
 # target = abs.(collect(-3:0.05:3)) .< 1.0
 ## Two bandgaps
-# target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
+target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
 ## Three bandgaps
-target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) # three bandgaps
+# target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) # three bandgaps
 # target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
 
 function eval_reflection(u, p)
@@ -205,9 +205,9 @@ function objective_reflection(u, p)
     # diff to target condition 
     objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
     # smoothness condition V1
-    objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
+    # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
     # smoothness condition V2
-    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
     # # smoothness condition V3
     # objective_function_value_smoothness_condition = curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
     # # smoothness condition V4
