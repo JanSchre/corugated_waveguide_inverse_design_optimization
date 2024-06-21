@@ -160,10 +160,11 @@ function derivative_smoothness(x::Vector)
     return mean(abs.(dx))  # Return the mean absolute derivative as a smoothness measure
 end
 
-# function curvature_smoothness(x::Vector)
-#     d2x = diff(x, 2)  # Calculate the second discrete derivative
-#     return mean(abs.(d2x))  # Return the mean absolute second derivative
-# end
+function curvature_smoothness(x::Vector)
+    first_derivative = diff(x)  # First discrete derivative
+    second_derivative = diff(first_derivative)  # Second discrete derivative by applying diff again
+    return mean(abs.(second_derivative))  # Return the mean absolute second derivative
+end
 
 function variation_coefficient(x::Vector)
     dx = diff(x)
@@ -207,9 +208,9 @@ function objective_reflection(u, p)
     # smoothness condition V1
     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
     # smoothness condition V2
-    objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
     # # smoothness condition V3
-    # objective_function_value_smoothness_condition = curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+    objective_function_value_smoothness_condition = curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
     # # smoothness condition V4
     # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
     # # smoothness condition V5
