@@ -1,8 +1,11 @@
+#FRAGEN:
+# Should we start testing the stability of the optimization algorithm? And plot like 5 runs at once? or at a later stage?
+
 using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Two_Bandgaps_BBO_21.06.24_smoothness_V3_600s_kappa_const_2_delta_const_zero_L_20_/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Two_Bandgaps_BBO_21.06.24_smoothness_V4_600s_kappa_const_2_delta_const_zero_L_20_/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -210,9 +213,9 @@ function objective_reflection(u, p)
     # smoothness condition V2
     # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
     # # smoothness condition V3
-    objective_function_value_smoothness_condition = curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+    # objective_function_value_smoothness_condition = curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
     # # smoothness condition V4
-    # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
+    objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
     # # smoothness condition V5
     # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
 
