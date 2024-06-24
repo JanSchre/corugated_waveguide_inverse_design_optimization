@@ -6,7 +6,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Four_Bandgaps_BBO_21.06.24_smoothness_V3_3000s_kappa_const_2_delta_const_zero_L_40_V1/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/speed_benchmarking_24.06.24/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -22,7 +22,7 @@ now = Dates.now()
 timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-max_time_optim = 3000 # seconds
+max_time_optim = 20 # seconds
 # Define the number of points in the optimization grid
 npts = 50
 
