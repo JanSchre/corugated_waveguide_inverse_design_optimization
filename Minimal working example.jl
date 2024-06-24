@@ -2,7 +2,7 @@
 using DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations
 using Optimization, OptimizationBBO
 
-npts = 20
+npts = 50
 
 function coupled_mode_equations!(du::Array{ComplexF64,2}, u::Array{ComplexF64,2}, params, z)
     # Unpack parameters
@@ -24,10 +24,11 @@ end
 δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
 
 # Length of the waveguide
-L = 10.0
+L = 40.0
 
 # Inintial conditions
-u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
+# u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
+u0 = Array{ComplexF64,2}(undef, (size(collect(LinRange(-3,3,2000)), 1), 2))
 u0[:, 1] .= 0.0
 u0[:, 2] .= 1.0
 
@@ -100,7 +101,7 @@ ub[length(xκ)+1:end] .= 2
 
 # Sovle optimization problem
 prob = OptimizationProblem(objective, x0, p, lb=lb, ub=ub)
-sol = solve(prob, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=60.0)
+sol = solve(prob, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=15.0)
 
 
 # Extracting the optimized κ and Λ

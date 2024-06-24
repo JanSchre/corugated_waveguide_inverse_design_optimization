@@ -19,18 +19,18 @@ ensure_plots_folder_exists(plots_folder_path)
 
 # Get the current date and time
 now = Dates.now()
-timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
+const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-max_time_optim = 20 # seconds
+const max_time_optim = 60 # seconds
 # Define the number of points in the optimization grid
-npts = 50
+const npts = 50
 
 # Range of detunings to cover
-δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
+const δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
 
 # Length of the waveguide
-L = 40.0
+const L = 40.0
 
 # Define a global array for the objective function values 
 global objective_function_values_diff_to_target = []
@@ -62,6 +62,8 @@ end
 
 # Inintial conditions
 u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
+# For benchmarking:
+# u0 = Array{ComplexF64,2}(undef, (size(collect(LinRange(-3,3,2000)), 1), 2))
 u0[:, 1] .= 0.0
 u0[:, 2] .= 1.0
 
@@ -76,7 +78,7 @@ target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .
 
 function eval_reflection(u, p)
     δ₀ = p
-
+    # npts = 192
     # Defining interpolation functions for κ and Λ
     κ = scale(interpolate(u[1:npts], BSpline(Linear())), range(0, L, length=npts))
     Δ = scale(interpolate(u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
@@ -146,14 +148,14 @@ function get_A_and_B(p)
     sol_coupled_modes_all_z = solve(prob_coupled_modes_all_z, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z_for_heatmap)
 
     u = sol_coupled_modes_all_z.u
-    println("print size of u")
-    print(size(u))
+    # println("print size of u")
+    # print(size(u))
     u = cat(u..., dims=3)
     A = u[:,1,:]./u[:,2,end]
     B = u[:,2,:]./u[:,2,end]
-    println()
-    println("size A inside get_r_of_mode_")
-    print(size(A))
+    # println()
+    # println("size A inside get_r_of_mode_")
+    # print(size(A))
 
     return A, B
 end
@@ -207,6 +209,11 @@ function objective_reflection(u, p)
     r, κ_intermediate, Δ_intermediate = eval_reflection(u, p)
     global i += 1
     
+    #Define weights for the cost functions
+    w_kappa = 5
+    w1 = 1
+    w2 = 8 #8 #10 #0.25
+    
     # diff to target condition 
     objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
     # smoothness condition V1 w2 ~ 0.25
@@ -214,13 +221,13 @@ function objective_reflection(u, p)
     # smoothness condition V2 w2 ~ 10
     # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
     # # smoothness condition V3 w2 ~ 8
-    objective_function_value_smoothness_condition = curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+    objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
     # # smoothness condition V4 
     # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
     # # smoothness condition V5
     # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
-
-
+    
+    
     push!(objective_function_values_diff_to_target, objective_function_value_diff_to_target)
     push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
     
@@ -241,9 +248,6 @@ function objective_reflection(u, p)
         display(intermediate_plot_combined)
     end
 
-    #Define weights for the cost functions
-    w1 = 1
-    w2 = 8 #8 #10 #0.25
 
     # Cost function maybe pearson correlation instead of abs2 eucledian distance
     return w1*objective_function_value_diff_to_target + w2*objective_function_value_smoothness_condition # only two abs2 here for well behaved cost function --> smooth optim function 
@@ -284,33 +288,33 @@ end
 
 function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is the transmitted mode A the reflected mode
     A, B = get_A_and_B(p)
-    println()
-    println("print size of A")
-    print(size(A))
-    println()
-    println("print size of B")
-    print(size(B))
+    # println()
+    # println("print size of A")
+    # print(size(A))
+    # println()
+    # println("print size of B")
+    # print(size(B))
     number_of_gridpoints_in_z_for_heatmap = 1000
     z_values = collect(LinRange(0, L, number_of_gridpoints_in_z_for_heatmap))
-    println()
-    println("print size of z_values")
-    print(size(z_values))
-    println()
+    # println()
+    # println("print size of z_values")
+    # print(size(z_values))
+    # println()
     
     # Unpack parameters
     κ, Δ, δ₀ = p
-    println()
-    println("size of real.(δ₀) in plot_heat")
-    print(size(real.(δ₀)))
+    # println()
+    # println("size of real.(δ₀) in plot_heat")
+    # print(size(real.(δ₀)))
     κ = κ(z_values)        # Evaluate the coupling coefficient for the current position
     Δ = Δ(z_values)   # Compute detuning
 
     # print(δ₀)
     # δ = δ₀ .- Δ(z_values)   # Compute detuning 
     δ = δ₀ .- Δ   # Compute detuning
-    println()
-    println("size of real.(δ) in plot_heat")
-    print(size(real.(δ)))
+    # println()
+    # println("size of real.(δ) in plot_heat")
+    # print(size(real.(δ)))
 
     #Amplitude
     plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(A), ylabel="δ", xlabel="z", title="Reflection |A|^2")
@@ -365,10 +369,13 @@ lb[length(xκ)+1:end] .= -2
 ub[length(xκ)+1:end] .= 2
 
 # Sovle optimization problem
-prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
+@btime begin 
+    prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
+end setup=(println("Benchmarking OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)..."))
 # prob = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
+@btime begin
 sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
-
+end setup=(println("Benchmarking solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)..."))
 
 # Extracting the optimized κ and Λ
 κ = scale(interpolate(sol_optim.u[1:npts], BSpline(Linear())), range(0, L, length=npts))
@@ -399,10 +406,11 @@ display(h)
 # Plotting heatmap over z and δ for phase and amplitude of mode A and B (reflection and transmission)
 # params = κ(0:0.05:L), Δ(0:0.05:L), δ₀
 # z = collect(LinRange(0, L, 121))
-δ₀_heatmap = collect(LinRange(-3,3,1000))
+const δ₀_heatmap = collect(LinRange(-3,3,1000))
 params = (κ, Δ, δ₀_heatmap)
-plot_heatmap_over_z_and_δ_for_transmission_and_reflection(params)
-
+@btime begin
+    plot_heatmap_over_z_and_δ_for_transmission_and_reflection(params)
+end setup=(println("Benchmarking plot_heatmap_over_z_and_δ_for_transmission_and_reflection..."))
 # Save the script and the last values of the arrays to a .txt file
 # Step 1: Read the entire script file
 script_filename = "Kappa_and_Lambda_optimization_by_thibault.jl"
