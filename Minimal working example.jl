@@ -27,8 +27,8 @@ end
 L = 40.0
 
 # Inintial conditions
-# u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
-u0 = Array{ComplexF64,2}(undef, (size(collect(LinRange(-3,3,2000)), 1), 2))
+u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
+# u0 = Array{ComplexF64,2}(undef, (size(collect(LinRange(-3,3,2000)), 1), 2))
 u0[:, 1] .= 0.0
 u0[:, 2] .= 1.0
 

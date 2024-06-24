@@ -22,7 +22,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 60 # seconds
+const max_time_optim = 20 # seconds
 # Define the number of points in the optimization grid
 const npts = 50
 
@@ -215,7 +215,15 @@ function objective_reflection(u, p)
     w2 = 8 #8 #10 #0.25
     
     # diff to target condition 
-    objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
+    # @time begin
+    # objective_function_value_diff_to_target = 0.0
+    # for i in eachindex(r)
+    #     diff = abs2.(r[i]) .- target
+    #     objective_function_value_diff_to_target .+ abs2.(diff)
+    # end
+    # end
+
+    @time objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
     # smoothness condition V1 w2 ~ 0.25
     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
     # smoothness condition V2 w2 ~ 10
@@ -369,13 +377,10 @@ lb[length(xκ)+1:end] .= -2
 ub[length(xκ)+1:end] .= 2
 
 # Sovle optimization problem
-@btime begin 
-    prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
-end setup=(println("Benchmarking OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)..."))
+prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
 # prob = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
-@btime begin
 sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
-end setup=(println("Benchmarking solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)..."))
+
 
 # Extracting the optimized κ and Λ
 κ = scale(interpolate(sol_optim.u[1:npts], BSpline(Linear())), range(0, L, length=npts))
@@ -408,9 +413,8 @@ display(h)
 # z = collect(LinRange(0, L, 121))
 const δ₀_heatmap = collect(LinRange(-3,3,1000))
 params = (κ, Δ, δ₀_heatmap)
-@btime begin
-    plot_heatmap_over_z_and_δ_for_transmission_and_reflection(params)
-end setup=(println("Benchmarking plot_heatmap_over_z_and_δ_for_transmission_and_reflection..."))
+plot_heatmap_over_z_and_δ_for_transmission_and_reflection(params)
+
 # Save the script and the last values of the arrays to a .txt file
 # Step 1: Read the entire script file
 script_filename = "Kappa_and_Lambda_optimization_by_thibault.jl"
