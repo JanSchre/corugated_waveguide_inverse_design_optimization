@@ -68,7 +68,7 @@ end
 x0 = ones(8)   # Initial guess
 p = δ           # Parameters
 prob = OptimizationProblem(objective, x0, p, lb=zeros(size(x0)), ub=2 * ones(size(x0)))
-sol = solve(prob, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=60.0)
+sol = solve(prob, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=20.0)
 
 # Reflection spectrum
 h = plot(δ, target, label="Target", xlabel="δ", ylabel="Amplitude")

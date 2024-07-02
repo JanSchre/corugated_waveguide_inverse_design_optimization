@@ -22,7 +22,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 20 # seconds
+const max_time_optim = 600 # seconds
 # Define the number of points in the optimization grid
 const npts = 50
 
@@ -30,7 +30,7 @@ const npts = 50
 const δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
 
 # Length of the waveguide
-const L = 40.0
+const L = 20.0
 
 # Define a global array for the objective function values 
 global objective_function_values_diff_to_target = []
@@ -161,41 +161,102 @@ function get_A_and_B(p)
 end
 
 # Define the objective functions enforcing smoothness in the optimization problem  
-function derivative_smoothness(x::Vector)
+function derivative_smoothness_old(x::Vector)
     dx = diff(x)  # Calculate the discrete derivative
     return mean(abs.(dx))  # Return the mean absolute derivative as a smoothness measure
 end
 
-function curvature_smoothness(x::Vector)
-    first_derivative = diff(x)  # First discrete derivative
-    second_derivative = diff(first_derivative)  # Second discrete derivative by applying diff again
-    return mean(abs.(second_derivative))  # Return the mean absolute second derivative
+function derivative_smoothness(x::Vector)
+    if length(x) < 2
+        return 0.0  # Handle case where x has fewer than 2 elements
+    end
+    total_abs_diff = 0.0
+    for i in 2:length(x)
+        total_abs_diff += abs(x[i] - x[i-1])
+    end
+    return total_abs_diff / (length(x) - 1)
 end
 
+# function curvature_smoothness(x::Vector)
+#     first_derivative = diff(x)  # First discrete derivative
+#     second_derivative = diff(first_derivative)  # Second discrete derivative by applying diff again
+#     return mean(abs.(second_derivative))  # Return the mean absolute second derivative
+# end
+
+# function curvature_smoothness_old(x::Vector)
+#     # first_derivative = diff(x)  # First discrete derivative
+#     # second_derivative = diff(first_derivative)  # Second discrete derivative by applying diff again
+#     return mean(abs.(diff(diff(x))))  # Return the mean absolute second derivative
+# end
+
+function curvature_smoothness(x::Vector)
+    n = length(x)
+    if n < 3
+        return 0.0 # The second difference requires at least 3 elements
+    end
+    total = 0.0
+    for i in 3:n
+        second_diff = x[i] - 2*x[i-1] + x[i-2]
+        total += abs(second_diff)
+    end
+    return total / (n - 2)
+end
+
+# function variation_coefficient_old(x::Vector)
+#     dx = diff(x)
+#     return std(dx) / mean(dx)
+# end
+
 function variation_coefficient(x::Vector)
-    dx = diff(x)
-    return std(dx) / mean(dx)
+    n = length(x)
+    if n < 2
+        return NaN  # Return NaN for vectors with fewer than 2 elements
+    end
+    sum_dx = 0.0
+    sum_dx2 = 0.0
+    for i in 2:n
+        dx = x[i] - x[i-1]
+        sum_dx += dx
+        sum_dx2 += dx^2
+    end
+    n_dx = n - 1
+    mean_dx = sum_dx / n_dx
+    std_dx = sqrt((sum_dx2 - sum_dx^2 / n_dx) / (n_dx - 1))
+    return std_dx / mean_dx
 end
 
 using FFTW  # Fast Fourier Transform library
 
-function spectral_smoothness(x::Vector)
+function spectral_smoothness_old(x::Vector)
     X = fft(x)  # Compute the FFT
     spectrum = abs.(X)  # Get the magnitude spectrum
     return sum(spectrum) / length(spectrum)  # Return the average magnitude as a measure of smoothness
 end
 
-using Polynomials
-
-function fitting_error_smoothness(x::Vector)
-    p = fit(1:length(x), x, 3)  # Fit a 3rd degree polynomial
-    x_fit = map(val -> polyval(p, val), 1:length(x))  # Evaluate the polynomial
-    return mean(abs.(x - x_fit))  # Return the mean absolute error
+function spectral_smoothness(x::Vector)
+    X = fft(x)  # Compute the FFT
+    spectrum = abs.(X)  # Get the magnitude spectrum
+    return mean(spectrum)  # Directly return the mean of the spectrum
 end
 
-#FRAGEN zur cost function:
-# ist es klug smoothness_cost und diff_to_target_cost zu addieren? Oder besser getrennt voneinander optimieren? Verutlich besser, weil dann smoothness un target getrennt optimiert werden können
+using Polynomials
 
+# function fitting_error_smoothness_old(x::Vector)
+#     p = fit(1:length(x), x, 3)  # Fit a 3rd degree polynomial
+#     x_fit = map(val -> polyval(p, val), 1:length(x))  # Evaluate the polynomial
+#     return mean(abs.(x - x_fit))  # Return the mean absolute error
+# end
+
+function fitting_error_smoothness(x::Vector)
+    # Fit a 3rd degree polynomial
+    p = fit(Polynomial, 1:length(x), x, 3)
+    
+    # Efficiently evaluate the polynomial over the range without map
+    x_fit = p.(1:length(x))
+    
+    # Return the mean absolute error
+    return mean(abs.(x - x_fit))
+end
 
 i = 0
 
@@ -223,7 +284,7 @@ function objective_reflection(u, p)
     # end
     # end
 
-    @time objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
+    objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
     # smoothness condition V1 w2 ~ 0.25
     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
     # smoothness condition V2 w2 ~ 10
@@ -236,11 +297,11 @@ function objective_reflection(u, p)
     # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
     
     
-    push!(objective_function_values_diff_to_target, objective_function_value_diff_to_target)
-    push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
+    # push!(objective_function_values_diff_to_target, objective_function_value_diff_to_target)
+    # push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
     
     # Plot intermediate steps of the optimization
-    if i % 1000 == 0
+    if i % 10000 == 0
         # print individual plots
         p1 = plot(collect(-3:0.05:3), abs2.(r) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
