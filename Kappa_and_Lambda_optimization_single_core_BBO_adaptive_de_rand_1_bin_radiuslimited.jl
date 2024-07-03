@@ -2,7 +2,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/V2_test_again_w2_5_03.07.24/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/V3_maxwell_single_core_w2_20_w1_1_npts_100_600s_L_40_03.07.24/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -18,9 +18,9 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 250 # seconds
+const max_time_optim = 600 # seconds
 # Define the number of points in the optimization grid
-const npts = 50
+const npts = 100
 
 # Range of detunings to cover
 const δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
@@ -224,17 +224,17 @@ function objective_reflection(u, p)
     global i += 1
     
     #Define weights for the cost functions
-    w_kappa = 5
+    w_kappa = 1
     w1 = 1
-    w2 = 5 #8 #10 #0.25
+    w2 = 20 #8 #10 #0.25
     
     objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
     # smoothness condition V1 w2 ~ 0.25
     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
     # smoothness condition V2 w2 ~ 10
-    objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
     # # smoothness condition V3 w2 ~ 8
-    # objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+    objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
     # # smoothness condition V4 
     # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
     # # smoothness condition V5
@@ -253,8 +253,8 @@ function objective_reflection(u, p)
         p1 = plot(collect(-3:0.05:3), abs2.(r) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), target, label="target reflection", marker=:circle, linestyle=:dash)
-        p2 = plot(LinRange(0,L,50), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
-        p3 = plot(LinRange(0,L,50), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
+        p2 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
+        p3 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
         p4 = plot(objective_function_values_diff_to_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         p5 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
 
@@ -288,8 +288,8 @@ function objective_transmission(u, p)
         p1 = plot(collect(-3:0.05:3), abs2.(t) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO) transmission - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), target, label="target transmission", marker=:circle, linestyle=:dash)
-        p2 = plot(LinRange(0,L,50), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
-        p3 = plot(LinRange(0,L,50), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
+        p2 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
+        p3 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
         p4 = plot(objective_function_values_diff_to_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         
         # Combine the plots into one figure with a 3x1 layout
