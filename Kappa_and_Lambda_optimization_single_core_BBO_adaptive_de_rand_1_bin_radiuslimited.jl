@@ -183,15 +183,40 @@ function fitting_error_smoothness(x::Vector)
     return mean(abs.(x - x_fit))  # Return the mean absolute error
 end
 
+# Function to approximate the second derivative
+function approximate_second_derivative(spline, x::Vector, h=0.01)
+    return [(spline(xi + h) - 2 * spline(xi) + spline(xi - h)) / h^2 for xi in x[2:end-1]]
+end
+
+# Cost function to penalize negative values and large changes in the slope
+function combined_cost_function(spline, x::Vector)
+    # Calculate second derivatives
+    second_derivatives = approximate_second_derivative(spline, x::Vector)
+
+    # Smoothness cost (sum of squares of second derivatives)
+    smoothness_cost = sum(second_derivatives .^ 2)
+
+    # Penalty for negative values
+    negative_penalty = sum([max(0, -spline(xi)) ^ 2 for xi in x])  # Squaring the negative part
+
+    # Combine costs with weighting factors as needed
+    return smoothness_cost + negative_penalty
+end
+
+# Calculate the cost
+# x_points = collect(x)  # Convert range to an array if necessary
+# cost = combined_cost_function(spline, x_points)
+# println("Total cost: $cost")
+
 i = 0
 
 function objective_reflection(u, p)
     """
     Objective function for the optimization problem for the reflection
-
-    u: Array - Optimization variables
-    p: Array - Problem parameters
-    """
+        
+        u: Array - Optimization variables
+        p: Array - Problem parameters
+        """
     r, κ_intermediate, Δ_intermediate = eval_reflection(u, p)
     global i += 1
     
@@ -211,13 +236,17 @@ function objective_reflection(u, p)
     # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
     # # smoothness condition V5
     # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
-    
+    # # smoothness condition V6 
+    # Interpolation using a cubic spline
+    κ_spline = scale(interpolate(κ_intermediate, BSpline(Cubic(Line(OnGrid())))), linspace(1, L, npts))
+    Δ_spline = scale(interpolate(Δ_intermediate, BSpline(Cubic(Line(OnGrid())))), linspace(1, L, npts))
+    objective_function_value_smoothness_condition = 3 * combined_cost_function(κ_spline, κ_intermediate) + combined_cost_function(Δ_spline, Δ_intermediate)
     
     push!(objective_function_values_diff_to_target, objective_function_value_diff_to_target)
     push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
     
     # Plot intermediate steps of the optimization
-    if i % 1000 == 0
+    if i % 3000 == 0
         # print individual plots
         p1 = plot(collect(-3:0.05:3), abs2.(r) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
