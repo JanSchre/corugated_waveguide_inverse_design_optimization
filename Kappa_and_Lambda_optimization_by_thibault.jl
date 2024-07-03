@@ -6,7 +6,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/speed_benchmarking_24.06.24/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/again_spectral_smoothness_V5_after_speedup_02.07.24/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -71,9 +71,9 @@ u0[:, 2] .= 1.0
 ## One bandgap
 # target = abs.(collect(-3:0.05:3)) .< 1.0
 ## Two bandgaps
-# target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
+target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
 ## Three bandgaps
-target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
+# target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
 # target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
 
 function eval_reflection(u, p)
@@ -273,7 +273,7 @@ function objective_reflection(u, p)
     #Define weights for the cost functions
     w_kappa = 5
     w1 = 1
-    w2 = 8 #8 #10 #0.25
+    w2 = 10 #8 #10 #0.25
     
     # diff to target condition 
     # @time begin
@@ -288,20 +288,20 @@ function objective_reflection(u, p)
     # smoothness condition V1 w2 ~ 0.25
     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
     # smoothness condition V2 w2 ~ 10
-    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
     # # smoothness condition V3 w2 ~ 8
-    objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+    # objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
     # # smoothness condition V4 
     # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
     # # smoothness condition V5
-    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    # objective_function_value_smoothness_condition = w_kappa * spectral_smoothness(κ_intermediate) + spectral_smoothness(Δ_intermediate)
     
     
-    # push!(objective_function_values_diff_to_target, objective_function_value_diff_to_target)
-    # push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
+    push!(objective_function_values_diff_to_target, objective_function_value_diff_to_target)
+    push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
     
     # Plot intermediate steps of the optimization
-    if i % 10000 == 0
+    if i % 1000 == 0
         # print individual plots
         p1 = plot(collect(-3:0.05:3), abs2.(r) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
