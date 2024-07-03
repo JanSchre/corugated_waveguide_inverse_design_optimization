@@ -2,7 +2,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/speed_benchmarking_24.06.24/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/two_bandgaps_10000s_single_core_BBO_adaptive_de_rand_1_bin_radiuslimited.jl_03.07.24/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -67,9 +67,9 @@ u0[:, 2] .= 1.0
 ## One bandgap
 # target = abs.(collect(-3:0.05:3)) .< 1.0
 ## Two bandgaps
-# target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
+target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
 ## Three bandgaps
-target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
+# target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
 # target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
 
 function eval_reflection(u, p)
@@ -200,7 +200,7 @@ function objective_reflection(u, p)
     w1 = 1
     w2 = 8 #8 #10 #0.25
     
-    @time objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
+    objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
     # smoothness condition V1 w2 ~ 0.25
     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
     # smoothness condition V2 w2 ~ 10
