@@ -1,0 +1,11 @@
+import Pkg; 
+Pkg.add("Dates")
+Pkg.add("DifferentialEquations")
+Pkg.add("Plots")
+Pkg.add("LinearAlgebra")
+Pkg.add("BenchmarkTools")
+Pkg.add("DSP")
+Pkg.add("FFTW")
+Pkg.add("Interpolations")
+Pkg.add("Optimization")
+Pkg.add("OptimizationBBO")
