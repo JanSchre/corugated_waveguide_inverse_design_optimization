@@ -6,7 +6,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/again_spectral_smoothness_V5_after_speedup_02.07.24/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/profiling_test_03.07.24/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -438,9 +438,9 @@ lb[length(xκ)+1:end] .= -2
 ub[length(xκ)+1:end] .= 2
 
 # Sovle optimization problem
-prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
+@profview prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
 # prob = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
-sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
+@profview sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
 
 
 # Extracting the optimized κ and Λ
@@ -501,3 +501,11 @@ end
 println("Script and last values saved to $output_filename")
 println("Last value of objective_function_values_diff_to_target: $last_value_diff_to_target\n")
 println("Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
+
+
+# PROFILING:
+# compilation
+@profview eval_reflection(1)
+@profview 
+# pure runtime
+@profview eval_reflection(10)
