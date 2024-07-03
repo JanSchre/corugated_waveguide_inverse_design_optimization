@@ -2,7 +2,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/two_bandgaps_10000s_single_core_BBO_adaptive_de_rand_1_bin_radiuslimited.jl_03.07.24/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/V2_test_again_w2_5_03.07.24/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -18,7 +18,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 10000 # seconds
+const max_time_optim = 250 # seconds
 # Define the number of points in the optimization grid
 const npts = 50
 
@@ -189,15 +189,18 @@ function approximate_second_derivative(spline, x::Vector, h=0.01)
 end
 
 # Cost function to penalize negative values and large changes in the slope
-function combined_cost_function(spline, x::Vector)
+function combined_cost_function(spline, x::Vector, penalize_negative_values::Bool)
     # Calculate second derivatives
     second_derivatives = approximate_second_derivative(spline, x::Vector)
 
     # Smoothness cost (sum of squares of second derivatives)
     smoothness_cost = sum(second_derivatives .^ 2)
+    negative_penalty = 0.0
 
-    # Penalty for negative values
-    negative_penalty = sum([max(0, -spline(xi)) ^ 2 for xi in x])  # Squaring the negative part
+    if penalize_negative_values
+        # Penalty for negative values
+        negative_penalty = sum([max(0, -spline(xi)) ^ 2 for xi in x])  # Squaring the negative part
+    end
 
     # Combine costs with weighting factors as needed
     return smoothness_cost + negative_penalty
@@ -223,24 +226,23 @@ function objective_reflection(u, p)
     #Define weights for the cost functions
     w_kappa = 5
     w1 = 1
-    w2 = 8 #8 #10 #0.25
+    w2 = 5 #8 #10 #0.25
     
     objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
     # smoothness condition V1 w2 ~ 0.25
     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
     # smoothness condition V2 w2 ~ 10
-    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
     # # smoothness condition V3 w2 ~ 8
-    objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+    # objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
     # # smoothness condition V4 
     # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
     # # smoothness condition V5
     # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
     # # smoothness condition V6 
-    # Interpolation using a cubic spline
-    κ_spline = scale(interpolate(κ_intermediate, BSpline(Cubic(Line(OnGrid())))), linspace(1, L, npts))
-    Δ_spline = scale(interpolate(Δ_intermediate, BSpline(Cubic(Line(OnGrid())))), linspace(1, L, npts))
-    objective_function_value_smoothness_condition = 3 * combined_cost_function(κ_spline, κ_intermediate) + combined_cost_function(Δ_spline, Δ_intermediate)
+    # κ_spline = scale(interpolate(κ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts)) 
+    # Δ_spline = scale(interpolate(Δ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts))
+    # objective_function_value_smoothness_condition = 1*combined_cost_function(κ_spline, collect(LinRange(0, L, npts)), true) + combined_cost_function(Δ_spline, collect(LinRange(0, L, npts)), false)
     
     push!(objective_function_values_diff_to_target, objective_function_value_diff_to_target)
     push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
