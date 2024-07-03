@@ -1,7 +1,3 @@
-#FRAGEN:
-# Should we start testing the stability of the optimization algorithm? And plot like 5 runs at once? or at a later stage?
-# Do we wnat the structure to be as short as possible?
-
 using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations
 using Optimization, OptimizationBBO
 
@@ -83,11 +79,9 @@ function eval_reflection(u, p)
     κ = scale(interpolate(u[1:npts], BSpline(Linear())), range(0, L, length=npts))
     Δ = scale(interpolate(u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
     
-    # z_values = collect(LinRange(0, npts, npts))
     z_intermediate = collect(LinRange(0, L, npts))
     κ_intermediate = κ(z_intermediate)
     Δ_intermediate = Δ(z_intermediate)
-    # δ₀_intermediate = collect(LinRange(-3,3,npts))
     # δ_intermediate = δ₀_intermediate .- Δ_intermediate
     
     # Create the ODE problem
@@ -112,12 +106,9 @@ function eval_transmission(u, p)
     κ = scale(interpolate(u[1:npts], BSpline(Linear())), range(0, L, length=npts))
     Δ = scale(interpolate(u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
     
-    # z_values = collect(LinRange(0, npts, npts))
     z_intermediate = collect(LinRange(0, L, npts))
     κ_intermediate = κ(z_intermediate)
     Δ_intermediate = Δ(z_intermediate)
-    # δ₀_intermediate = collect(LinRange(-3,3,npts))
-    # δ_intermediate = δ₀_intermediate .- Δ_intermediate
     
     # Create the ODE problem
     params = (κ, Δ, δ₀)
@@ -153,7 +144,6 @@ function get_A_and_B(p)
     u = cat(u..., dims=3)
     A = u[:,1,:]./u[:,2,end]
     B = u[:,2,:]./u[:,2,end]
-    # println()
     # println("size A inside get_r_of_mode_")
     # print(size(A))
 
@@ -273,18 +263,9 @@ function objective_reflection(u, p)
     #Define weights for the cost functions
     w_kappa = 5
     w1 = 1
-    w2 = 10 #8 #10 #0.25
+    w2 = 8 #8 #10 #0.25
     
-    # diff to target condition 
-    # @time begin
-    # objective_function_value_diff_to_target = 0.0
-    # for i in eachindex(r)
-    #     diff = abs2.(r[i]) .- target
-    #     objective_function_value_diff_to_target .+ abs2.(diff)
-    # end
-    # end
-
-    objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
+    @time objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
     # smoothness condition V1 w2 ~ 0.25
     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
     # smoothness condition V2 w2 ~ 10
@@ -372,13 +353,9 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is th
     
     # Unpack parameters
     κ, Δ, δ₀ = p
-    # println()
-    # println("size of real.(δ₀) in plot_heat")
-    # print(size(real.(δ₀)))
     κ = κ(z_values)        # Evaluate the coupling coefficient for the current position
-    Δ = Δ(z_values)   # Compute detuning
+    Δ = Δ(z_values)        # Compute detuning
 
-    # print(δ₀)
     # δ = δ₀ .- Δ(z_values)   # Compute detuning 
     δ = δ₀ .- Δ   # Compute detuning
     # println()
@@ -438,9 +415,9 @@ lb[length(xκ)+1:end] .= -2
 ub[length(xκ)+1:end] .= 2
 
 # Sovle optimization problem
-@profview prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
-# prob = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
-@profview sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
+prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
+# prob_optim = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
+sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
 
 
 # Extracting the optimized κ and Λ
