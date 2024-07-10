@@ -18,7 +18,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 1000 # seconds
+const max_time_optim = 5000 # seconds
 # Define the number of points in the optimization grid
 const npts = 100
 
@@ -430,9 +430,9 @@ p = δ₀
 lb = Array{Float64}(undef, 1, length(xκ) + length(xΔ))
 ub = Array{Float64}(undef, 1, length(xκ) + length(xΔ))
 lb[1:length(xκ)] .= 0.0
-ub[1:length(xκ)] .= 3.0
-lb[length(xκ)+1:end] .= -3
-ub[length(xκ)+1:end] .= 3
+ub[1:length(xκ)] .= 4.0
+lb[length(xκ)+1:end] .= -4
+ub[length(xκ)+1:end] .= 4
 
 # Sovle optimization problem
 # prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
