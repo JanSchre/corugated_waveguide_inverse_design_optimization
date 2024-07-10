@@ -475,12 +475,14 @@ plot_heatmap_over_z_and_δ_for_transmission_and_reflection(params)
 
 # Save the script and the last values of the arrays to a .txt file
 # Step 1: Read the entire script file
-script_filename = "Kappa_and_Lambda_optimization_single_core_BBO_adaptive_de_rand_1_bin_radiuslimited"
+script_filename = "Kappa_and_Lambda_transmission_optimization_single_core_BBO_adaptive_de_rand_1_bin_radiuslimited.jl"
 script_content = read(script_filename, String)
 
 # Step 2: Access the last elements of the arrays
 last_value_diff_to_target = objective_function_values_diff_to_target[end]
 last_value_smoothness_condition = objective_function_values_smoothness_condition[end]
+println("Last value of objective_function_values_diff_to_target: $last_value_diff_to_target\n")
+println("Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
 
 # Step 3: Write to a .txt file
 output_filename = joinpath(plots_folder_path, "script_and_last_values.txt")
@@ -496,5 +498,3 @@ open(output_filename, "w") do file
 end
 
 println("Script and last values saved to $output_filename")
-println("Last value of objective_function_values_diff_to_target: $last_value_diff_to_target\n")
-println("Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
