@@ -18,7 +18,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 100 # seconds
+const max_time_optim = 500 # seconds
 # Define the number of points in the optimization grid
 const npts = 100
 
