@@ -2,7 +2,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/transmission_optim_V2_w1_1_w2_5_L_20_close_boundaries_single_core_BBO_adaptive_de_rand_1_bin_radiuslimited_10.07.24/"
+plots_folder_path = "D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/phase_optim_test_10.07.24/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -18,7 +18,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 20 # seconds
+const max_time_optim = 30 # seconds
 # Define the number of points in the optimization grid
 const npts = 100
 
@@ -30,6 +30,7 @@ const L = 20.0
 
 # Define a global array for the objective function values 
 global objective_function_values_diff_to_amplitude_target = []
+global objective_function_values_diff_to_phase_target = []
 global objective_function_values_smoothness_condition = []
 
 
@@ -63,7 +64,7 @@ u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
 u0[:, 1] .= 0.0
 u0[:, 2] .= 1.0
 
-## amplitude_target reflection coefficient (intensity reflection coefficient)
+## amplitude_target
 ## One bandgap
 # amplitude_target = abs.(collect(-3:0.05:3)) .< 1.0
 ## Two bandgaps
@@ -71,6 +72,11 @@ amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two 
 ## Three bandgaps
 # amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
 # amplitude_target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
+
+## phase_target
+## quadratic phase
+phase_target = 0.5*δ₀.^2
+
 
 function eval_reflection(u, p)
     δ₀ = p
@@ -334,21 +340,22 @@ function objective_transmission(u, p)
     push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
     
     # Plot intermediate steps of the optimization
-    if i % 3000 == 0
+    if i % 100 == 0
         # print individual plots
         p1 = plot(collect(-3:0.05:3), abs2.(t) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
-        p2 = plot(collect(-3:0.05:3), abs2.(t) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
-        plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
-        plot!(collect(-3:0.05:3), amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
+        p2 = plot(collect(-3:0.05:3), angle.(t) .- phase_target, label="Difference", legend=:bottom, xlabel="δ", ylabel="Phase")
+        plot!(collect(-3:0.05:3), angle.(t), label="current transmission", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.05:3), phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
         p3 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
         p4 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
-        p5 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
-        p6 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        p5 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        p6 = plot(objective_function_values_diff_to_phase_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to phase target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        p7 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
 
         # Combine the plots into one figure with a 3x1 layout
-        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, layout=(5, 1),  size=(600, 1000))
+        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(7, 1),  size=(600, 1400))
         savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
         display(intermediate_plot_combined)
     end
@@ -448,16 +455,17 @@ sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtim
 Δ = scale(interpolate(sol_optim.u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
 
 # Reflection spectrum
-h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, linestyle=:dash)
-plot!(collect(-3:0.05:3), abs2.(eval_transmission(x0, p)[1]), label="Initial guess")
-plot!(collect(-3:0.05:3), abs2.(eval_transmission(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
+h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, title="Reflection spectrum after optim", linestyle=:dash)
+plot!(collect(-3:0.05:3), abs2.(eval_reflection(x0, p)[1]), label="Initial guess")
+plot!(collect(-3:0.05:3), abs2.(eval_reflection(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_amplitude_target_initial_guess_$timestamp.png")
 display(h)
 
 # # Transmission spectrum
-# h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, linestyle=:dash)
-# plot!(collect(-3:0.05:3), abs2.(eval(x0, p)[2]), label="Initial guess")
-# plot!(collect(-3:0.05:3), abs2.(eval(sol_optim.u, p)[2]), label="Optimized", marker=:diamond, linestyle=:dot)
+# h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, title="Transmission spectrum after optim",  linestyle=:dash)
+# plot!(collect(-3:0.05:3), abs2.(eval_transmission(x0, p)[2]), label="Initial guess")
+# plot!(collect(-3:0.05:3), abs2.(eval_transmission(sol_optim.u, p)[2]), label="Optimized", marker=:diamond, linestyle=:dot)
+# savefig(plots_folder_path * "optimization_phase_target_initial_guess_$timestamp.png")
 # display(h)
 
 # Plot actual points we are optimizing on into the results to avoid interpolation errors
