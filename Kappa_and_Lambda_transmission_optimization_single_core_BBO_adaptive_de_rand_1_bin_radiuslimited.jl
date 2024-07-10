@@ -2,7 +2,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Phase_optimization_on_transmission_first_test_10.07.24/"
+plots_folder_path = "D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/transmission_optim_V2_w1_1_w2_5_L_20_close_boundaries_single_core_BBO_adaptive_de_rand_1_bin_radiuslimited_10.07.24/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -26,7 +26,7 @@ const npts = 100
 const δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
 
 # Length of the waveguide
-const L = 40.0
+const L = 20.0
 
 # Define a global array for the objective function values 
 global objective_function_values_diff_to_target = []
@@ -118,7 +118,7 @@ function eval_transmission(u, p)
     sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan)
 
     # Transmission and reflection coefficients
-    t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2]
+    t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2] # In case of doubt test sol_coupled_modes.u[1][:, 1] ./ sol_coupled_modes.u[end][:, 2] but maybe already correct. Test it! 
     # r = sol_coupled_modes.u[end][:, 1] ./ sol_coupled_modes.u[end][:, 2]
 
     # return r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediate, z_intermediate
@@ -311,14 +311,14 @@ function objective_transmission(u, p)
     
     #Define weights for the cost functions
     w_kappa = 1
-    w1 = 20
-    w2 =1 #8 #10 #0.25
+    w1 = 1
+    w2 = 5 #8 #10 #0.25
     
     objective_function_value_diff_to_target = sum(abs2.(abs2.(t) .- target))
     # smoothness condition V1 w2 ~ 0.25
     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
     # smoothness condition V2 w2 ~ 10
-    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
     # # smoothness condition V3 w2 ~ 8
     # objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
     # # smoothness condition V4 
@@ -326,9 +326,9 @@ function objective_transmission(u, p)
     # # smoothness condition V5
     # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
     # # smoothness condition V6 
-    κ_spline = scale(interpolate(κ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts)) 
-    Δ_spline = scale(interpolate(Δ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts))
-    objective_function_value_smoothness_condition = 1*combined_cost_function(κ_spline, collect(LinRange(0, L, npts)), true) + combined_cost_function(Δ_spline, collect(LinRange(0, L, npts)), false)
+    # κ_spline = scale(interpolate(κ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts)) 
+    # Δ_spline = scale(interpolate(Δ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts))
+    # objective_function_value_smoothness_condition = 1*combined_cost_function(κ_spline, collect(LinRange(0, L, npts)), true) + combined_cost_function(Δ_spline, collect(LinRange(0, L, npts)), false)
     
     push!(objective_function_values_diff_to_target, objective_function_value_diff_to_target)
     push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
@@ -337,8 +337,8 @@ function objective_transmission(u, p)
     if i % 3000 == 0
         # print individual plots
         p1 = plot(collect(-3:0.05:3), abs2.(t) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
-        plot!(collect(-3:0.05:3), abs2.(t), label="current reflection", marker=:diamond, linestyle=:dot)
-        plot!(collect(-3:0.05:3), target, label="target reflection", marker=:circle, linestyle=:dash)
+        plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.05:3), target, label="target transmission", marker=:circle, linestyle=:dash)
         p2 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
         p3 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
         p4 = plot(objective_function_values_diff_to_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
@@ -412,14 +412,14 @@ end
 
 # The optimization variable(s)
 # Initial guess for corrugation profile
-xκ = 2*ones(npts)
+xκ = 0.5*ones(npts)
 xΔ = zeros(npts) 
 npts_half = Int(npts*0.5)
 # xΔ[1:npts_half-5] .= 1.0
 # xΔ[npts_half-5+1:npts_half+1+5-1] .= 1.0
 # xΔ[npts_half+1+5:end] .= -1.0
-# xΔ[1:npts_half] .= 1.0
-# xΔ[npts_half+1:end] .= -1.0
+xΔ[1:npts_half] .= 1.0
+xΔ[npts_half+1:end] .= -1.0
 x0 = vcat(xκ, xΔ)
 
 # Problem parameters (i.e. constant, the algo does not touch these values)
@@ -446,8 +446,8 @@ sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtim
 
 # Reflection spectrum
 h = plot(collect(-3:0.05:3), target, label="Target", xlabel="δ", ylabel="Amplitude", marker=:circle, linestyle=:dash)
-plot!(collect(-3:0.05:3), abs2.(eval_reflection(x0, p)[1]), label="Initial guess")
-plot!(collect(-3:0.05:3), abs2.(eval_reflection(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
+plot!(collect(-3:0.05:3), abs2.(eval_transmission(x0, p)[1]), label="Initial guess")
+plot!(collect(-3:0.05:3), abs2.(eval_transmission(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_target_initial_guess_$timestamp.png")
 display(h)
 
