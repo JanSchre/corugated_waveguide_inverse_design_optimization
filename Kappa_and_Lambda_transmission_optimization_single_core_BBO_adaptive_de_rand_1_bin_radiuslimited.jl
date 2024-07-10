@@ -2,7 +2,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/transmission_optim_V2_w1_1_w2_5_L_20_wide_boundaries_single_core_BBO_adaptive_de_rand_1_bin_radiuslimited_10.07.24/"
+plots_folder_path = "D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/transmission_optim_V2_w1_1_w2_5_L_20_close_boundaries_single_core_BBO_adaptive_de_rand_1_bin_radiuslimited_10.07.24/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -412,14 +412,14 @@ end
 
 # The optimization variable(s)
 # Initial guess for corrugation profile
-xκ = 2*ones(npts)
+xκ = 0.5*ones(npts)
 xΔ = zeros(npts) 
 npts_half = Int(npts*0.5)
 # xΔ[1:npts_half-5] .= 1.0
 # xΔ[npts_half-5+1:npts_half+1+5-1] .= 1.0
 # xΔ[npts_half+1+5:end] .= -1.0
-# xΔ[1:npts_half] .= 1.0
-# xΔ[npts_half+1:end] .= -1.0
+xΔ[1:npts_half] .= 1.0
+xΔ[npts_half+1:end] .= -1.0
 x0 = vcat(xκ, xΔ)
 
 # Problem parameters (i.e. constant, the algo does not touch these values)
@@ -430,9 +430,9 @@ p = δ₀
 lb = Array{Float64}(undef, 1, length(xκ) + length(xΔ))
 ub = Array{Float64}(undef, 1, length(xκ) + length(xΔ))
 lb[1:length(xκ)] .= 0.0
-ub[1:length(xκ)] .= 4.0
-lb[length(xκ)+1:end] .= -4
-ub[length(xκ)+1:end] .= 4
+ub[1:length(xκ)] .= 2.0
+lb[length(xκ)+1:end] .= -2
+ub[length(xκ)+1:end] .= 2
 
 # Sovle optimization problem
 # prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
