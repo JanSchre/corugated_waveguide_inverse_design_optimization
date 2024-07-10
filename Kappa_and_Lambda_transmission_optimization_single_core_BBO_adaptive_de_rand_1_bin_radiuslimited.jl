@@ -2,7 +2,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/transmission_optim_III_V2_w1_0_L_20_single_core_BBO_adaptive_de_rand_1_bin_radiuslimited_10.07.24/"
+plots_folder_path = "D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/transmission_optim_V2_w1_1_w2_5_L_20_wide_boundaries_single_core_BBO_adaptive_de_rand_1_bin_radiuslimited_10.07.24/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -312,7 +312,7 @@ function objective_transmission(u, p)
     #Define weights for the cost functions
     w_kappa = 1
     w1 = 1
-    w2 = 0 #8 #10 #0.25
+    w2 = 5 #8 #10 #0.25
     
     objective_function_value_diff_to_target = sum(abs2.(abs2.(t) .- target))
     # smoothness condition V1 w2 ~ 0.25
