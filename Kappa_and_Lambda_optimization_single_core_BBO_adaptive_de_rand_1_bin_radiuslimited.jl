@@ -1,10 +1,8 @@
-# TEST
-
 using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations
 using Optimization, OptimizationBBO
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Phase_optimization_on_transmission_first_test_10.07.24/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Phase_optimization_on_transmission_first_test_10.07.24/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -272,35 +270,89 @@ function objective_reflection(u, p)
 end
 
 function objective_transmission(u, p)
-    """
-    Objective function for the optimization problem for the transmission
+    # """
+    # Objective function for the optimization problem for the transmission
 
-    u: Array - Optimization variables
-    p: Array - Problem parameters
-    """
+    # u: Array - Optimization variables
+    # p: Array - Problem parameters
+    # """
+    # t, κ_intermediate, Δ_intermediate = eval_transmission(u, p)
+    # global i += 1
+
+    # objective_function_value = sum(abs2.(abs2.(r) .- target))
+    # push!(objective_function_values_diff_to_target, objective_function_value)
+    
+    # # Plot intermediate steps of the optimization
+    # if i % 100 == 0
+    #     # print individual plots
+    #     p1 = plot(collect(-3:0.05:3), abs2.(t) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO) transmission - Iter $i", xlabel="δ", ylabel="Amplitude")
+    #     plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
+    #     plot!(collect(-3:0.05:3), target, label="target transmission", marker=:circle, linestyle=:dash)
+    #     p2 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
+    #     p3 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
+    #     p4 = plot(objective_function_values_diff_to_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        
+    #     # Combine the plots into one figure with a 3x1 layout
+    #     intermediate_plot_combined = plot(p1, p2, p3, p4, layout=(4, 1),  size=(600, 800))
+    #     savefig(plots_folder_path * "optimization_intermediat_step_transmission_$i.png")
+    #     display(intermediate_plot_combined)
+    # end
+    # # Cost function maybe pearson correlation instead of abs2 eucledian distance
+    # return objective_function_value # only two abs2 here for well behaved cost function --> smooth optim function 
+
+ """
+    Objective function for the optimization problem for the transmission
+        
+        u: Array - Optimization variables
+        p: Array - Problem parameters
+        """
     t, κ_intermediate, Δ_intermediate = eval_transmission(u, p)
     global i += 1
-
-    objective_function_value = sum(abs2.(abs2.(r) .- target))
-    push!(objective_function_values_diff_to_target, objective_function_value)
+    
+    #Define weights for the cost functions
+    w_kappa = 1
+    w1 = 20
+    w2 =1 #8 #10 #0.25
+    
+    objective_function_value_diff_to_target = sum(abs2.(abs2.(t) .- target))
+    # smoothness condition V1 w2 ~ 0.25
+    # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
+    # smoothness condition V2 w2 ~ 10
+    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    # # smoothness condition V3 w2 ~ 8
+    # objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+    # # smoothness condition V4 
+    # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
+    # # smoothness condition V5
+    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    # # smoothness condition V6 
+    κ_spline = scale(interpolate(κ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts)) 
+    Δ_spline = scale(interpolate(Δ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts))
+    objective_function_value_smoothness_condition = 1*combined_cost_function(κ_spline, collect(LinRange(0, L, npts)), true) + combined_cost_function(Δ_spline, collect(LinRange(0, L, npts)), false)
+    
+    push!(objective_function_values_diff_to_target, objective_function_value_diff_to_target)
+    push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
     
     # Plot intermediate steps of the optimization
-    if i % 100 == 0
+    if i % 3000 == 0
         # print individual plots
-        p1 = plot(collect(-3:0.05:3), abs2.(t) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO) transmission - Iter $i", xlabel="δ", ylabel="Amplitude")
-        plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
-        plot!(collect(-3:0.05:3), target, label="target transmission", marker=:circle, linestyle=:dash)
+        p1 = plot(collect(-3:0.05:3), abs2.(t) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
+        plot!(collect(-3:0.05:3), abs2.(t), label="current reflection", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.05:3), target, label="target reflection", marker=:circle, linestyle=:dash)
         p2 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
         p3 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
         p4 = plot(objective_function_values_diff_to_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
-        
+        p5 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+
         # Combine the plots into one figure with a 3x1 layout
-        intermediate_plot_combined = plot(p1, p2, p3, p4, layout=(4, 1),  size=(600, 800))
-        savefig(plots_folder_path * "optimization_intermediat_step_transmission_$i.png")
+        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, layout=(5, 1),  size=(600, 1000))
+        savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
         display(intermediate_plot_combined)
     end
+
+
     # Cost function maybe pearson correlation instead of abs2 eucledian distance
-    return objective_function_value # only two abs2 here for well behaved cost function --> smooth optim function 
+    return w1*objective_function_value_diff_to_target + w2*objective_function_value_smoothness_condition
 end
 
 
@@ -383,8 +435,8 @@ lb[length(xκ)+1:end] .= -2
 ub[length(xκ)+1:end] .= 2
 
 # Sovle optimization problem
-prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
-# prob_optim = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
+# prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
+prob_optim = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
 sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
 
 
@@ -423,7 +475,7 @@ plot_heatmap_over_z_and_δ_for_transmission_and_reflection(params)
 
 # Save the script and the last values of the arrays to a .txt file
 # Step 1: Read the entire script file
-script_filename = "Kappa_and_Lambda_optimization_by_thibault.jl"
+script_filename = "Kappa_and_Lambda_optimization_single_core_BBO_adaptive_de_rand_1_bin_radiuslimited"
 script_content = read(script_filename, String)
 
 # Step 2: Access the last elements of the arrays
