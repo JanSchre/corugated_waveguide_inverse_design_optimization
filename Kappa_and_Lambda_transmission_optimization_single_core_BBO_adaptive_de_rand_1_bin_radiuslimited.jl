@@ -18,7 +18,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 500 # seconds
+const max_time_optim = 20 # seconds
 # Define the number of points in the optimization grid
 const npts = 100
 
@@ -29,7 +29,7 @@ const δ₀ = collect(-3:0.05:3) # Detuning (normalized units)
 const L = 20.0
 
 # Define a global array for the objective function values 
-global objective_function_values_diff_to_target = []
+global objective_function_values_diff_to_amplitude_target = []
 global objective_function_values_smoothness_condition = []
 
 
@@ -63,14 +63,14 @@ u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
 u0[:, 1] .= 0.0
 u0[:, 2] .= 1.0
 
-## Target reflection coefficient (intensity reflection coefficient)
+## amplitude_target reflection coefficient (intensity reflection coefficient)
 ## One bandgap
-# target = abs.(collect(-3:0.05:3)) .< 1.0
+# amplitude_target = abs.(collect(-3:0.05:3)) .< 1.0
 ## Two bandgaps
-target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
+amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
 ## Three bandgaps
-# target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
-# target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
+# amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
+# amplitude_target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
 
 function eval_reflection(u, p)
     δ₀ = p
@@ -228,7 +228,7 @@ function objective_reflection(u, p)
     w1 = 20
     w2 =1 #8 #10 #0.25
     
-    objective_function_value_diff_to_target = sum(abs2.(abs2.(r) .- target))
+    objective_function_value_diff_to_amplitude_target = sum(abs2.(abs2.(r) .- amplitude_target))
     # smoothness condition V1 w2 ~ 0.25
     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
     # smoothness condition V2 w2 ~ 10
@@ -244,18 +244,18 @@ function objective_reflection(u, p)
     Δ_spline = scale(interpolate(Δ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts))
     objective_function_value_smoothness_condition = 1*combined_cost_function(κ_spline, collect(LinRange(0, L, npts)), true) + combined_cost_function(Δ_spline, collect(LinRange(0, L, npts)), false)
     
-    push!(objective_function_values_diff_to_target, objective_function_value_diff_to_target)
+    push!(objective_function_values_diff_to_amplitude_target, objective_function_value_diff_to_amplitude_target)
     push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
     
     # Plot intermediate steps of the optimization
     if i % 3000 == 0
         # print individual plots
-        p1 = plot(collect(-3:0.05:3), abs2.(r) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
+        p1 = plot(collect(-3:0.05:3), abs2.(r) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
-        plot!(collect(-3:0.05:3), target, label="target reflection", marker=:circle, linestyle=:dash)
+        plot!(collect(-3:0.05:3), amplitude_target, label="amp target reflection", marker=:circle, linestyle=:dash)
         p2 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
         p3 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
-        p4 = plot(objective_function_values_diff_to_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        p4 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         p5 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
 
         # Combine the plots into one figure with a 3x1 layout
@@ -266,7 +266,7 @@ function objective_reflection(u, p)
 
 
     # Cost function maybe pearson correlation instead of abs2 eucledian distance
-    return w1*objective_function_value_diff_to_target + w2*objective_function_value_smoothness_condition # only two abs2 here for well behaved cost function --> smooth optim function 
+    return w1*objective_function_value_diff_to_amplitude_target + w2*objective_function_value_smoothness_condition # only two abs2 here for well behaved cost function --> smooth optim function 
 end
 
 function objective_transmission(u, p)
@@ -279,18 +279,18 @@ function objective_transmission(u, p)
     # t, κ_intermediate, Δ_intermediate = eval_transmission(u, p)
     # global i += 1
 
-    # objective_function_value = sum(abs2.(abs2.(r) .- target))
-    # push!(objective_function_values_diff_to_target, objective_function_value)
+    # objective_function_value = sum(abs2.(abs2.(r) .- amplitude_target))
+    # push!(objective_function_values_diff_to_amplitude_target, objective_function_value)
     
     # # Plot intermediate steps of the optimization
     # if i % 100 == 0
     #     # print individual plots
-    #     p1 = plot(collect(-3:0.05:3), abs2.(t) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO) transmission - Iter $i", xlabel="δ", ylabel="Amplitude")
+    #     p1 = plot(collect(-3:0.05:3), abs2.(t) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO) transmission - Iter $i", xlabel="δ", ylabel="Amplitude")
     #     plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
-    #     plot!(collect(-3:0.05:3), target, label="target transmission", marker=:circle, linestyle=:dash)
+    #     plot!(collect(-3:0.05:3), amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
     #     p2 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
     #     p3 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
-    #     p4 = plot(objective_function_values_diff_to_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+    #     p4 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         
     #     # Combine the plots into one figure with a 3x1 layout
     #     intermediate_plot_combined = plot(p1, p2, p3, p4, layout=(4, 1),  size=(600, 800))
@@ -314,7 +314,7 @@ function objective_transmission(u, p)
     w1 = 1
     w2 = 5 #8 #10 #0.25
     
-    objective_function_value_diff_to_target = sum(abs2.(abs2.(t) .- target))
+    objective_function_value_diff_to_amplitude_target = sum(abs2.(abs2.(t) .- amplitude_target))
     # smoothness condition V1 w2 ~ 0.25
     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
     # smoothness condition V2 w2 ~ 10
@@ -330,19 +330,22 @@ function objective_transmission(u, p)
     # Δ_spline = scale(interpolate(Δ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts))
     # objective_function_value_smoothness_condition = 1*combined_cost_function(κ_spline, collect(LinRange(0, L, npts)), true) + combined_cost_function(Δ_spline, collect(LinRange(0, L, npts)), false)
     
-    push!(objective_function_values_diff_to_target, objective_function_value_diff_to_target)
+    push!(objective_function_values_diff_to_amplitude_target, objective_function_value_diff_to_amplitude_target)
     push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
     
     # Plot intermediate steps of the optimization
     if i % 3000 == 0
         # print individual plots
-        p1 = plot(collect(-3:0.05:3), abs2.(t) .- target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
+        p1 = plot(collect(-3:0.05:3), abs2.(t) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
-        plot!(collect(-3:0.05:3), target, label="target transmission", marker=:circle, linestyle=:dash)
-        p2 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
-        p3 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
-        p4 = plot(objective_function_values_diff_to_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
-        p5 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        plot!(collect(-3:0.05:3), amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
+        p2 = plot(collect(-3:0.05:3), abs2.(t) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
+        plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.05:3), amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
+        p3 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
+        p4 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
+        p5 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        p6 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
 
         # Combine the plots into one figure with a 3x1 layout
         intermediate_plot_combined = plot(p1, p2, p3, p4, p5, layout=(5, 1),  size=(600, 1000))
@@ -352,7 +355,7 @@ function objective_transmission(u, p)
 
 
     # Cost function maybe pearson correlation instead of abs2 eucledian distance
-    return w1*objective_function_value_diff_to_target + w2*objective_function_value_smoothness_condition
+    return w1*objective_function_value_diff_to_amplitude_target + w2*objective_function_value_smoothness_condition
 end
 
 
@@ -445,14 +448,14 @@ sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtim
 Δ = scale(interpolate(sol_optim.u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
 
 # Reflection spectrum
-h = plot(collect(-3:0.05:3), target, label="Target", xlabel="δ", ylabel="Amplitude", marker=:circle, linestyle=:dash)
+h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, linestyle=:dash)
 plot!(collect(-3:0.05:3), abs2.(eval_transmission(x0, p)[1]), label="Initial guess")
 plot!(collect(-3:0.05:3), abs2.(eval_transmission(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
-savefig(plots_folder_path * "optimization_target_initial_guess_$timestamp.png")
+savefig(plots_folder_path * "optimization_amplitude_target_initial_guess_$timestamp.png")
 display(h)
 
 # # Transmission spectrum
-# h = plot(collect(-3:0.05:3), target, label="Target", xlabel="δ", ylabel="Amplitude", marker=:circle, linestyle=:dash)
+# h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, linestyle=:dash)
 # plot!(collect(-3:0.05:3), abs2.(eval(x0, p)[2]), label="Initial guess")
 # plot!(collect(-3:0.05:3), abs2.(eval(sol_optim.u, p)[2]), label="Optimized", marker=:diamond, linestyle=:dot)
 # display(h)
@@ -479,9 +482,9 @@ script_filename = "Kappa_and_Lambda_transmission_optimization_single_core_BBO_ad
 script_content = read(script_filename, String)
 
 # Step 2: Access the last elements of the arrays
-last_value_diff_to_target = objective_function_values_diff_to_target[end]
+last_value_diff_to_amplitude_target = objective_function_values_diff_to_amplitude_target[end]
 last_value_smoothness_condition = objective_function_values_smoothness_condition[end]
-println("Last value of objective_function_values_diff_to_target: $last_value_diff_to_target\n")
+println("Last value of objective_function_values_diff_to_amplitude_target: $last_value_diff_to_amplitude_target\n")
 println("Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
 
 # Step 3: Write to a .txt file
@@ -493,7 +496,7 @@ open(output_filename, "w") do file
     
     # Append the last values of the arrays
     write(file, "\n\n# Last values of the arrays\n")
-    write(file, "Last value of objective_function_values_diff_to_target: $last_value_diff_to_target\n")
+    write(file, "Last value of objective_function_values_diff_to_amplitude_target: $last_value_diff_to_amplitude_target\n")
     write(file, "Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
 end
 
