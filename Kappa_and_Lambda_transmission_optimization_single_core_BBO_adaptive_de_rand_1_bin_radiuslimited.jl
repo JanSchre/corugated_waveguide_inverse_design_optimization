@@ -275,6 +275,15 @@ function objective_reflection(u, p)
     return w1*objective_function_value_diff_to_amplitude_target + w2*objective_function_value_smoothness_condition # only two abs2 here for well behaved cost function --> smooth optim function 
 end
 
+function tilted_parabola_model(x, p)
+    a, b, c, theta = p
+    y = a * x.^2 .+ b * x .+ c
+    rotation_matrix = [cos(theta) -sin(theta); sin(theta) cos(theta)]
+    coords = [x y]'
+    tilted_coords = rotation_matrix * coords
+    return tilted_coords[2, :]  # Return the y-coordinates after rotation
+end
+
 function objective_transmission(u, p)
     # """
     # Objective function for the optimization problem for the transmission
@@ -320,6 +329,62 @@ function objective_transmission(u, p)
     w_amp_diff = 1
     w_phase_diff = 0.05
     w_smooth = 5 #8 #10 #0.25
+
+
+
+
+
+
+
+
+
+
+    # Sample 20 equidistant points
+    n_samples = 20
+    sample_indices = LinRange(1, length(tilted_x), n_samples)
+    sample_indices = round.(Int, sample_indices)
+    sampled_x = collect(-3:0.05:3)  #tilted_x[sample_indices]
+    sampled_y = unwrap(angle.(t)) #tilted_y[sample_indices]
+        
+    # Initial parameter guesses
+    p0 = [1.0, 0.0, 0.0, 0.0]
+    
+    # Perform the fit
+    fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0)
+    
+
+    # Sample the fitted fitted parabola at the same x-values as the original unwrapped phase values
+    x = collect(-3:0.05:3)
+
+    
+    # Define the fitted tilted parabola using the fitted parameters
+    fitted_y = tilted_parabola_model(x, fitted_params)
+    size(fitted_y)
+
+    #TODO smaple fitted parabola at same points as original phase values to calc cost function. 
+    # Assuming the tilted_parabola_model function and fitted_params are defined
+    x_values = collect(-3:0.05:3)
+    fitted_y = tilted_parabola_model.(x_values, fitted_params)
+
+
+    # Plotting the tilted parabola and the fitted parabola
+    # plt = plot(tilted_x, tilted_y, label="Original Tilted Parabola", xlabel="x", ylabel="y")
+    # scatter!(sampled_x, sampled_y, label="Sampled Points")
+    # plot!(x, fitted_y, label="Fitted Tilted Parabola", linestyle=:dash)
+    # title!("Randomly Tilted Parabola with Fitted Curve")
+    # display(plt)
+    
+    # Print real and fitted theta values
+    # println("Real parameters: a=$a, b=$b, c=$c, theta=$theta")
+    # println("Fitted parameters: a=$(fitted_params[1]), b=$(fitted_params[2]), c=$(fitted_params[3]), theta=$(fitted_params[4])")
+
+
+
+
+
+
+
+
     
     objective_function_value_diff_to_amplitude_target = sum(abs2.(abs2.(t) .- amplitude_target))
     objective_function_value_diff_to_phase_target = sum(abs2.(angle.(t) .- phase_target))
