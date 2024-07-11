@@ -345,9 +345,41 @@ function objective_transmission(u, p)
         p1 = plot(collect(-3:0.05:3), abs2.(t) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
-        p2 = plot(collect(-3:0.05:3), angle.(t) .- phase_target, label="Difference", legend=:bottom, xlabel="δ", ylabel="Phase")
-        plot!(collect(-3:0.05:3), angle.(t), label="current transmission", marker=:diamond, linestyle=:dot)
+        p2 = plot(collect(-3:0.05:3), unwrap(angle.(t)) .- phase_target, label="Difference", legend=:bottom, xlabel="δ", ylabel="Phase")
+        plot!(collect(-3:0.05:3), unwrap(angle.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
+
+
+
+
+
+
+
+
+
+
+        # using Plots
+        # using DSP
+        
+        # # Example phase signal (replace with your actual data)
+        # frequencies = range(-3, stop=3, length=1000)  # Frequency range from -3 to 3
+        # phase_signal = sin.(frequencies) .* pi  # Example phase signal, replace with your actual phase data
+        
+        # # Unwrap the phase signal
+        # unwrapped_phase = unwrap(phase_signal)
+        
+        # # Plotting the original and unwrapped phase signals for comparison
+        # plot(frequencies, [phase_signal unwrapped_phase], label=["Original Phase" "Unwrapped Phase"], 
+        #      title=["Original Phase Signal" "Unwrapped Phase Signal"], layout=(1,2), 
+        #      xlabel="Frequency", ylabel="Phase")
+
+
+
+
+
+
+
+
         p3 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
         p4 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
         p5 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
