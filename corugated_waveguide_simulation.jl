@@ -47,7 +47,24 @@ kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
 δ = LinRange(-5, 5, 1000)
 
 beta_z(z) = z.^2
-Lambda_z(z) = 15*sin.(z)
+Lambda_z(z) = 15*sin.(z) # Delta = pi/Lambda -> Lambda = pi/Delta 
+# δ = δ₀ .- Δ(z)
+
+# Equivalently to defining an analytic Lambda_z we can also provide Δ(z) as an array of length number_of_gridpoints_in_z
+xκ = 0.5*ones(number_of_gridpoints_in_z)
+xκ[1:Int(number_of_gridpoints_in_z*(3/8))] .= 0.75
+# xκ[Int(number_of_gridpoints_in_z*(3/8))+1:Int(number_of_gridpoints_in_z*(5/8))] .= 0.5
+xκ[Int(number_of_gridpoints_in_z*(5/8))+1:end] .= 0.75
+xΔ = zeros(number_of_gridpoints_in_z) 
+# number_of_gridpoints_in_z_half = Int(number_of_gridpoints_in_z*0.5)
+# xΔ[1:npts_half-5] .= 1.0
+# xΔ[npts_half-5+1:npts_half+1+5-1] .= 1.0
+# xΔ[npts_half+1+5:end] .= -1.0
+xΔ[1:Int(number_of_gridpoints_in_z*(3/8))] .= -2.25
+xΔ[Int(number_of_gridpoints_in_z*(3/8))+1:Int(number_of_gridpoints_in_z*(5/8))] .= 0
+xΔ[Int(number_of_gridpoints_in_z*(5/8))+1:end] .= 2.25
+# x0 = vcat(xκ, xΔ)
+
 
 function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 2}, p, z)
     # coupled_mode_equations is called many times by ODEProblem and assigns Float64 values to κ, β, and Λ
@@ -170,7 +187,8 @@ end
 
 function plot_Lambda_z(L)
     z = range(0, stop=L, length=number_of_gridpoints_in_z)
-    Λz = Lambda_z(z)
+    # Λz = Lambda_z(z)
+    Λz = pi/xΔ
     plt = plot(z, Λz, label="Λ(z)", title="Plot of Λ(z) from 0 to L=$L", xlabel="z", ylabel="Λ(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_Lambda_z_$timestamp.png")
     display(plt)
