@@ -95,7 +95,9 @@ u0[:, 2] .= 1.0
 # Full simulation
 # p=(kappa_z, beta_z, Lambda_z, delta_z)
 # small scale simulation with only kappa_z and constant delta
-p=(kappa_z, δ) 
+# p=(kappa_z, δ)
+p=(xκ, δ) 
+
 prob = ODEProblem{true}(coupled_mode_equations!, u0, (0, L), p) 
 sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z) 
 
@@ -322,7 +324,9 @@ end
 
 function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L) # B is the transmitted mode A the reflected mode
     r, A, B = get_r_of_mode_a(δ, L)
-    plot(kappa_z(sol.t), label="κ(z)", xlabel="z", ylabel="κ")
+    # plot(kappa_z(sol.t), label="κ(z)", xlabel="z", ylabel="κ")
+    plot(xκ, label="κ(z)", xlabel="z", ylabel="κ")
+
     #Amplitude
     println("size of sol.t inside plot_heatmap",size(sol.t))
     println("size of real(δ) inside plot_heatmap",size(real.(δ)))
