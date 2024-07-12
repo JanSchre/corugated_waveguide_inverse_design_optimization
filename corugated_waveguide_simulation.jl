@@ -24,7 +24,7 @@ now = Dates.now()
 timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Global Parameters
-L = 5.0
+L = 20.0
 number_of_gridpoints_in_z = 1000
 z_values = LinRange(0, L, number_of_gridpoints_in_z)  # Create a linear range of z values
 
@@ -34,7 +34,7 @@ z_values = LinRange(0, L, number_of_gridpoints_in_z)  # Create a linear range of
 # kappa_z(z) = sin.(π * z / L)
 
 # Flattop gaussian smooth window function
-kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
+# kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
 
 # delta_z(z) = z^2
 # delta_z(z) = z
@@ -44,10 +44,8 @@ kappa_z(z) = tanh.(5*exp.(-((z .- L/2) / L * 5).^2))
 # δ::Array{Float64, 1} = Float64.(delta_z.(z_values))  #TODO: Can δ be constant? 
 #TODO: Decouple into beta and Lambda
 # δ = collect(-5:(2L/number_of_gridpoints_in_z):5)
-δ = LinRange(-5, 5, 1000)
-
-beta_z(z) = z.^2
-Lambda_z(z) = 15*sin.(z) # Delta = pi/Lambda -> Lambda = pi/Delta 
+# beta_z(z) = z.^2
+# Lambda_z(z) = 15*sin.(z) # Delta = pi/Lambda -> Lambda = pi/Delta 
 # δ = δ₀ .- Δ(z)
 
 # Equivalently to defining an analytic Lambda_z we can also provide Δ(z) as an array of length number_of_gridpoints_in_z
@@ -65,11 +63,14 @@ xΔ[Int(number_of_gridpoints_in_z*(3/8))+1:Int(number_of_gridpoints_in_z*(5/8))]
 xΔ[Int(number_of_gridpoints_in_z*(5/8))+1:end] .= 2.25
 # x0 = vcat(xκ, xΔ)
 
+δ₀ = LinRange(-3, 3, 1000)
+δ = δ₀ .- xΔ
 
 function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 2}, p, z)
     # coupled_mode_equations is called many times by ODEProblem and assigns Float64 values to κ, β, and Λ
     # z = collect(LinRange(0, L, number_of_gridpoints_in_z))
-    κ = p[1](z)  # kappa_z(z)  # Kappa is dynamically computed at each z
+    # κ = p[1](z)  # kappa_z(z)  # Kappa is dynamically computed at each z
+    κ = xκ
     # β = p[2](z)  # beta_z(z) 
     # Λ = p[3](z)  # Lambda_z(z)
     
@@ -135,9 +136,9 @@ function get_r_of_mode_a(δ, L)
     prob = ODEProblem(coupled_mode_equations!, u0, (0, L), p)
     sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z)
 
-    intermediate_kappa_values = p[1].(z_values)
-    plt1 = plot(z_values, intermediate_kappa_values, label="kappa values", marker=:circle, title= "intermediate kappa values plotted in get_r_of_mode_a", xlabel="z", ylabel="kappa_z(z)", legend=:top)
-    display(plt1)
+    # intermediate_kappa_values = p[1].(z_values)
+    # plt1 = plot(z_values, intermediate_kappa_values, label="kappa values", marker=:circle, title= "intermediate kappa values plotted in get_r_of_mode_a", xlabel="z", ylabel="kappa_z(z)", legend=:top)
+    # display(plt1)
     # print(p[1].(z_values))
 
     u = sol.u
@@ -171,7 +172,8 @@ end
 
 function plot_kappa_z(L)
     z = range(0, stop=L, length=number_of_gridpoints_in_z)
-    κz = kappa_z.(z)
+    # κz = kappa_z.(z)
+    κz = xκ
     plt = plot(z, κz, label="κ(z)", title="Plot of κ(z) from 0 to L=$L", xlabel="z", ylabel="κ(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_kappa_z_$timestamp.png")
     display(plt)
@@ -179,7 +181,8 @@ end
 
 function plot_delta_z(L)
     z = range(0, stop=L, length=number_of_gridpoints_in_z)
-    δz = beta_z(z) - pi./Lambda_z(z)
+    # δz = beta_z(z) - pi./Lambda_z(z)
+    δz = δ
     plt = plot(z, δz, label="δ(z)", title="Plot of δ(z) from 0 to L=$L", xlabel="z", ylabel="δ(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_delta_z_$timestamp.png")
     display(plt)
@@ -188,7 +191,7 @@ end
 function plot_Lambda_z(L)
     z = range(0, stop=L, length=number_of_gridpoints_in_z)
     # Λz = Lambda_z(z)
-    Λz = pi/xΔ
+    Λz = pi./xΔ
     plt = plot(z, Λz, label="Λ(z)", title="Plot of Λ(z) from 0 to L=$L", xlabel="z", ylabel="Λ(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_Lambda_z_$timestamp.png")
     display(plt)
@@ -196,7 +199,8 @@ end
 
 function plot_beta_z(L)
     z = range(0, stop=L, length=number_of_gridpoints_in_z)
-    βz = beta_z(z)
+    # βz = beta_z(z)
+    βz = δ₀ # Adapted naming from thibaults optimization code
     plt = plot(z, βz, label="β(z)", title="Plot of β(z) from 0 to L=$L", xlabel="z", ylabel="β(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_beta_z_$timestamp.png")
     display(plt)
@@ -278,14 +282,14 @@ end
 
 function plot_phase_after_transmission(L) # B is the transmitted mode
     r, A, B = get_r_of_mode_a(δ, L)
-    plt = plot(unwrap(angle.(B[:,1])), label="Φ(δ)", title="Phase of mode B after transmission", xlabel="δ", ylabel="Phase Φ", legend=:top)
+    plt = plot(δ, unwrap(angle.(B[:,1])), label="Φ(δ)", title="Phase of mode B after transmission", xlabel="δ", ylabel="Phase Φ", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_phase_after_transmission_$timestamp.png")
     display(plt)
 end
 
 function plot_amplitude_after_transmission(L) # B is the transmitted mode
     r, A, B = get_r_of_mode_a(δ, L)
-    plt = plot(unwrap(abs.(B[:,1])), label="Amplitude(δ)", title="Amplitude of mode B after transmission", xlabel="δ", ylabel="Amplitude", legend=:top)
+    plt = plot(δ, unwrap(abs.(B[:,1])), label="Amplitude(δ)", title="Amplitude of mode B after transmission", xlabel="δ", ylabel="Amplitude", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_after_transmission_$timestamp.png")
     display(plt)
 end
@@ -295,23 +299,23 @@ function plot_input_vs_output_in_time_domain(L) # B is the transmitted mode A th
     input_pulse_amplitude_fd = sech.(real.(δ)) # input amplitude in frequency domain
     input_pulse_phase_fd = sin.(real.(δ)) # input phase in frequency domain
     #Amplitude
-    plt = plot(abs2.(fftshift(fft(input_pulse_amplitude_fd))), label="input")
-    plt = plot!(abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end]))) , label="output", title="Amplitude of reflected mode A after transmission", xlabel="time", ylabel="Amplitude")
+    plt = plot(δ, abs2.(fftshift(fft(input_pulse_amplitude_fd))), label="input")
+    plt = plot!(δ, abs2.(fftshift(fft(input_pulse_amplitude_fd .* A[:,end]))) , label="output", title="Amplitude of reflected mode A after transmission", xlabel="time", ylabel="Amplitude")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\reflected_A_amplitude_input_vs_output_in_time_domain_$timestamp.png")
     display(plt)
 
-    plt = plot(abs2.(fftshift(fft(input_pulse_amplitude_fd))), label="input")
-    plt = plot!(abs2.(fftshift(fft(input_pulse_amplitude_fd .* B[:,1]))), label="output", title="Amplitude of transmitted mode B after transmission", xlabel="time", ylabel="Amplitude")
+    plt = plot(δ, abs2.(fftshift(fft(input_pulse_amplitude_fd))), label="input")
+    plt = plot!(δ, abs2.(fftshift(fft(input_pulse_amplitude_fd .* B[:,1]))), label="output", title="Amplitude of transmitted mode B after transmission", xlabel="time", ylabel="Amplitude")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\transmitted_B_amplitude_after_transmission_$timestamp.png")
     display(plt)
     #Phase
-    plt = plot(abs2.(fftshift(fft(input_pulse_phase_fd))), label="input")
-    plt = plot!(abs2.(fftshift(fft(input_pulse_phase_fd .* A[:,end]))), label="output", title="Phase of reflected mode A after transmission", xlabel="time", ylabel="Phase")
+    plt = plot(δ, abs2.(fftshift(fft(input_pulse_phase_fd))), label="input")
+    plt = plot!(δ, abs2.(fftshift(fft(input_pulse_phase_fd .* A[:,end]))), label="output", title="Phase of reflected mode A after transmission", xlabel="time", ylabel="Phase")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\reflected_A_phase_input_vs_output_in_time_domain_$timestamp.png")
     display(plt)
 
-    plt = plot(abs2.(fftshift(fft(input_pulse_phase_fd))), label="input")
-    plt = plot!(abs2.(fftshift(fft(input_pulse_phase_fd .* B[:,1]))), label="output", title="Phase of transmitted mode B after transmission", xlabel="time", ylabel="Phase")
+    plt = plot(δ, abs2.(fftshift(fft(input_pulse_phase_fd))), label="input")
+    plt = plot!(δ, abs2.(fftshift(fft(input_pulse_phase_fd .* B[:,1]))), label="output", title="Phase of transmitted mode B after transmission", xlabel="time", ylabel="Phase")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\transmitted_B_phase_after_transmission_$timestamp.png")
     display(plt)
 end
