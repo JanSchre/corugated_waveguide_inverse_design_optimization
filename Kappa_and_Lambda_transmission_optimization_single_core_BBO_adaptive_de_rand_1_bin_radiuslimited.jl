@@ -330,14 +330,7 @@ function objective_transmission(u, p)
     w_phase_diff = 0.05
     w_smooth = 5 #8 #10 #0.25
 
-
-
-
-
-
-
-
-
+#    # Next step: test analytic solution for two transmission bands with simulation. Then optimize close to it. Then optimize only on phase and perfect transmission.
 
     # Sample 20 equidistant points
     n_samples = 20
@@ -356,44 +349,24 @@ function objective_transmission(u, p)
     # Sample the fitted fitted parabola at the same x-values as the original unwrapped phase values
     x = collect(-3:0.05:3)
 
-    
     # Define the fitted tilted parabola using the fitted parameters
-    fitted_y = tilted_parabola_model(x, fitted_params)
-    size(fitted_y)
-
-    #TODO smaple fitted parabola at same points as original phase values to calc cost function. 
-    # Assuming the tilted_parabola_model function and fitted_params are defined
-    x_values = collect(-3:0.05:3)
-    fitted_y = tilted_parabola_model.(x_values, fitted_params)
-
-
-    # Plotting the tilted parabola and the fitted parabola
-    # plt = plot(tilted_x, tilted_y, label="Original Tilted Parabola", xlabel="x", ylabel="y")
-    # scatter!(sampled_x, sampled_y, label="Sampled Points")
-    # plot!(x, fitted_y, label="Fitted Tilted Parabola", linestyle=:dash)
-    # title!("Randomly Tilted Parabola with Fitted Curve")
-    # display(plt)
+    fitted_phase_target = tilted_parabola_model(x, fitted_params)
     
-    # Print real and fitted theta values
-    # println("Real parameters: a=$a, b=$b, c=$c, theta=$theta")
-    # println("Fitted parameters: a=$(fitted_params[1]), b=$(fitted_params[2]), c=$(fitted_params[3]), theta=$(fitted_params[4])")
 
-
-
-
-
-
-
-
-    
+    # Objective function difference to target amplitude
     objective_function_value_diff_to_amplitude_target = sum(abs2.(abs2.(t) .- amplitude_target))
-    objective_function_value_diff_to_phase_target = sum(abs2.(angle.(t) .- phase_target))
+    
+    # Objective function difference to target phase
+    # objective_function_value_diff_to_phase_target = sum(abs2.(angle.(t) .- phase_target))
+    objective_function_value_diff_to_phase_target = sum(abs2.(angle.(t) .- fitted_phase_target))
+    
+    # Objective function smoothness condition
     # smoothness condition V1 w2 ~ 0.25
     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
     # smoothness condition V2 w2 ~ 10
-    objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
     # # smoothness condition V3 w2 ~ 8
-    # objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+    objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
     # # smoothness condition V4 
     # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
     # # smoothness condition V5
@@ -408,22 +381,22 @@ function objective_transmission(u, p)
     push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
     
     # Plot intermediate steps of the optimization
-    if i % 100 == 0
+    if i % 1000 == 0
         # print individual plots
-        p1 = plot(collect(-3:0.05:3), abs2.(t) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
+        p1 = plot(collect(-3:0.05:3), abs2.(t) .- amplitude_target, label="Difference", legend=:outertop, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
-        p2 = plot(collect(-3:0.05:3), unwrap(angle.(t)) .- phase_target, label="Difference", legend=:bottom, xlabel="δ", ylabel="Phase")
+        p2 = plot(collect(-3:0.05:3), unwrap(angle.(t)) .- fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
         plot!(collect(-3:0.05:3), unwrap(angle.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
-        plot!(collect(-3:0.05:3), phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
-        p3 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
-        p4 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
+        plot!(collect(-3:0.05:3), fitted_phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
+        p3 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized coupling coefficient κ(z)")
+        p4 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:outertopleft, label="Optimized Δ(z)")
         p5 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         p6 = plot(objective_function_values_diff_to_phase_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to phase target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         p7 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
 
         # Combine the plots into one figure with a 3x1 layout
-        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(7, 1),  size=(600, 1400))
+        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(7, 1),  size=(900, 2000))
         savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
         display(intermediate_plot_combined)
     end
@@ -436,29 +409,15 @@ end
 
 function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is the transmitted mode A the reflected mode
     A, B = get_A_and_B(p)
-    # println()
-    # println("print size of A")
-    # print(size(A))
-    # println()
-    # println("print size of B")
-    # print(size(B))
     number_of_gridpoints_in_z_for_heatmap = 1000
     z_values = collect(LinRange(0, L, number_of_gridpoints_in_z_for_heatmap))
-    # println()
-    # println("print size of z_values")
-    # print(size(z_values))
-    # println()
     
     # Unpack parameters
     κ, Δ, δ₀ = p
     κ = κ(z_values)        # Evaluate the coupling coefficient for the current position
     Δ = Δ(z_values)        # Compute detuning
 
-    # δ = δ₀ .- Δ(z_values)   # Compute detuning 
     δ = δ₀ .- Δ   # Compute detuning
-    # println()
-    # println("size of real.(δ) in plot_heat")
-    # print(size(real.(δ)))
 
     #Amplitude
     plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(A), ylabel="δ", xlabel="z", title="Reflection |A|^2")
