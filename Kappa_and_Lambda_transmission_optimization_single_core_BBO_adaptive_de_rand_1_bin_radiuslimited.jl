@@ -18,7 +18,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 30 # seconds
+const max_time_optim = 100 # seconds
 # Define the number of points in the optimization grid
 const npts = 20
 
@@ -264,15 +264,15 @@ function objective_reflection(u, p)
 end
 
 # Define a type for the tilted_parabola_model
-struct TiltedParabolaModel
-end
+# struct TiltedParabolaModel
+# end
 
 
 # function TiltedParabolaModel()
 #     return TiltedParabolaModel()
 # end
 
-function (model::TiltedParabolaModel)(x, p)
+function tilted_parabola_model(x, p)
     a, b, c, theta = p
     y = a * x.^2 .+ b * x .+ c
     rotation_matrix = [cos(theta) -sin(theta); sin(theta) cos(theta)]
@@ -340,15 +340,15 @@ function objective_transmission(u, p)
     p0 = [1.0, 0.0, 0.0, 0.0]
     
     # Perform the fit
-    fit = curve_fit(TiltedParabolaModel(), sampled_x, sampled_y, p0)
-    # fitted_params = coef(fit)
+    fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0)
+    fitted_params = coef(fit)
 
     # Sample the fitted fitted parabola at the same x-values as the original unwrapped phase values
     x = collect(-3:0.05:3)
 
     # Define the fitted tilted parabola using the fitted parameters
     # fitted_phase_target = tilted_parabola_model(x, fitted_params)
-    fitted_phase_target = TiltedParabolaModel()(x, fitted_params)
+    fitted_phase_target = tilted_parabola_model(x, fitted_params)
     # Define the fitted parabola without tilt and offset
     # untilted_fitted_phase_target = fitted_phase_target .- fitted_params[2] .- fitted_params[3] * x
 
@@ -398,12 +398,12 @@ function objective_transmission(u, p)
         p6 = plot(objective_function_values_diff_to_phase_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to phase target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         p7 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
 
-        p8 = plot(collect(-3:0.05:3), unwrap(angle.(t)) .- untilted_fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
-        plot!(collect(-3:0.05:3), unwrap(angle.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
-        plot!(collect(-3:0.05:3), untilted_fitted_phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
+        # p8 = plot(collect(-3:0.05:3), unwrap(angle.(t)) .- untilted_fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
+        # plot!(collect(-3:0.05:3), unwrap(angle.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
+        # plot!(collect(-3:0.05:3), untilted_fitted_phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
 
         # Combine the plots into one figure with a 3x1 layout
-        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, p8, layout=(7, 1),  size=(900, 2300)) #2000
+        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7 layout=(7, 1),  size=(900, 3000)) #2000
         savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
         display(intermediate_plot_combined)
     end
