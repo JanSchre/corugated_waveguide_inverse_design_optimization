@@ -1,0 +1,481 @@
+using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations
+using Optimization, OptimizationBBO, LsqFit, Optim
+
+# Define the path to the folder where all plots will be saved
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/phase_optim_test_10.07.24/"
+# Function to ensure the plots folder exists, creates it if it doesn't
+function ensure_plots_folder_exists(path)
+    if !isdir(path)
+        mkpath(path)
+    end
+end
+
+# Ensure the plots folder exists
+ensure_plots_folder_exists(plots_folder_path)
+
+# Get the current date and time
+now = Dates.now()
+const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
+
+# Define the maximum time for the optimization
+const max_time_optim = 100 # seconds
+# Define the number of points in the optimization grid
+const npts = 20
+
+# Range of detunings to covers
+const δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
+
+# Length of the waveguide
+const L = 20.0
+
+# Define a global array for the objective function values 
+global objective_function_values_diff_to_amplitude_target = []
+global objective_function_values_diff_to_phase_target = []
+global objective_function_values_smoothness_condition = []
+
+
+function coupled_mode_equations!(du::Array{ComplexF64,2}, u::Array{ComplexF64,2}, params, z)
+    # Unpack parameters
+    κ, Δ, δ₀ = params
+    κ = κ(z)        # Evaluate the coupling coefficient for the current position
+    δ = δ₀ .- Δ(z)   # Compute detuning 
+
+    dA = @view du[:, 1]
+    dB = @view du[:, 2]
+    A = @view u[:, 1]
+    B = @view u[:, 2]
+
+    # Compute RHS of the coupled mode equations
+    @. dA = -1im * δ * A + κ * B
+    @. dB = 1im * δ * B + conj(κ) * A
+end
+
+
+# Inintial conditions
+u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
+# For benchmarking:
+# u0 = Array{ComplexF64,2}(undef, (size(collect(LinRange(-3,3,2000)), 1), 2))
+u0[:, 1] .= 0.0
+u0[:, 2] .= 1.0
+
+## Amplitude_target
+## One bandgap
+# amplitude_target = abs.(collect(-3:0.05:3)) .< 1.0
+## Two bandgaps
+amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
+## Three bandgaps
+# amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
+# amplitude_target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
+
+## Phase_target
+## quadratic phase
+phase_target = 0.5*δ₀.^2
+
+
+function eval_reflection(u, p)
+    δ₀ = p
+    # npts = 192
+    # Defining interpolation functions for κ and Λ
+    κ = scale(interpolate(u[1:npts], BSpline(Linear())), range(0, L, length=npts))
+    Δ = scale(interpolate(u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
+    
+    z_intermediate = collect(LinRange(0, L, npts))
+    κ_intermediate = κ(z_intermediate)
+    Δ_intermediate = Δ(z_intermediate)
+    # δ_intermediate = δ₀_intermediate .- Δ_intermediate
+    
+    # Create the ODE problem
+    params = (κ, Δ, δ₀)
+    prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
+
+    # Only evaluate the solution a 0 and L (we only need the initial and final values)
+    sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan)
+
+    # Transmission and reflection coefficients
+    r = sol_coupled_modes.u[end][:, 1] ./ sol_coupled_modes.u[end][:, 2]
+
+    # return r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediate, z_intermediate
+    return r, κ_intermediate, Δ_intermediate
+end
+
+function eval_transmission(u, p)
+    δ₀ = p
+
+    # Defining interpolation functions for κ and Λ
+    κ = scale(interpolate(u[1:npts], BSpline(Linear())), range(0, L, length=npts))
+    Δ = scale(interpolate(u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
+    
+    z_intermediate = collect(LinRange(0, L, npts))
+    κ_intermediate = κ(z_intermediate)
+    Δ_intermediate = Δ(z_intermediate)
+    
+    # Create the ODE problem
+    params = (κ, Δ, δ₀)
+    prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
+
+    # Only evaluate the solution a 0 and L (we only need the initial and final values)
+    sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan)
+
+    # Transmission and reflection coefficients
+    t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2] # In case of doubt test sol_coupled_modes.u[1][:, 1] ./ sol_coupled_modes.u[end][:, 2] but maybe already correct. Test it! 
+
+    # return r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediate, z_intermediate
+    return t, κ_intermediate, Δ_intermediate
+end
+
+function get_A_and_B(p)
+
+    number_of_gridpoints_in_z_for_heatmap = 999 # Defines z dimension of A and B needs to equal size(z_values) - 1
+    δ₀ = collect(LinRange(-L,L,1000)) # Defines δ dimension of A and B in the heatmap
+
+    u0 = Array{ComplexF64, 2}(undef, (length(δ₀), 2))
+    u0[:, 1] .= 0.0
+    u0[:, 2] .= 1.0
+
+    # prob = ODEProblem(coupled_mode_equations!, u0, (0, L), p)
+    prob_coupled_modes_all_z = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), p)
+    sol_coupled_modes_all_z = solve(prob_coupled_modes_all_z, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z_for_heatmap)
+
+    u = sol_coupled_modes_all_z.u
+    u = cat(u..., dims=3)
+    A = u[:,1,:]./u[:,2,end]
+    B = u[:,2,:]./u[:,2,end]
+
+    return A, B
+end
+
+# Define the objective functions enforcing smoothness in the optimization problem  
+function derivative_smoothness(x::Vector)
+    dx = diff(x)  # Calculate the discrete derivative
+    return mean(abs.(dx))  # Return the mean absolute derivative as a smoothness measure
+end
+
+function curvature_smoothness(x::Vector)
+    first_derivative = diff(x)  # First discrete derivative
+    second_derivative = diff(first_derivative)  # Second discrete derivative by applying diff again
+    return mean(abs.(second_derivative))  # Return the mean absolute second derivative
+end
+
+function variation_coefficient(x::Vector)
+    dx = diff(x)
+    return std(dx) / mean(dx)
+end
+
+using FFTW  # Fast Fourier Transform library
+
+function spectral_smoothness(x::Vector)
+    X = fft(x)  # Compute the FFT
+    spectrum = abs.(X)  # Get the magnitude spectrum
+    return sum(spectrum) / length(spectrum)  # Return the average magnitude as a measure of smoothness
+end
+
+using Polynomials
+
+function fitting_error_smoothness(x::Vector)
+    p = fit(1:length(x), x, 3)  # Fit a 3rd degree polynomial
+    x_fit = map(val -> polyval(p, val), 1:length(x))  # Evaluate the polynomial
+    return mean(abs.(x - x_fit))  # Return the mean absolute error
+end
+
+# Function to approximate the second derivative
+function approximate_second_derivative(spline, x::Vector, h=0.01)
+    return [(spline(xi + h) - 2 * spline(xi) + spline(xi - h)) / h^2 for xi in x[2:end-1]]
+end
+
+# Cost function to penalize negative values and large changes in the slope
+function combined_cost_function(spline, x::Vector, penalize_negative_values::Bool)
+    # Calculate second derivatives
+    second_derivatives = approximate_second_derivative(spline, x::Vector)
+
+    # Smoothness cost (sum of squares of second derivatives)
+    smoothness_cost = sum(second_derivatives .^ 2)
+    negative_penalty = 0.0
+
+    if penalize_negative_values
+        # Penalty for negative values
+        negative_penalty = sum([max(0, -spline(xi)) ^ 2 for xi in x])  # Squaring the negative part
+    end
+
+    # Combine costs with weighting factors as needed
+    return smoothness_cost + negative_penalty
+end
+
+# Calculate the cost
+# x_points = collect(x)  # Convert range to an array if necessary
+# cost = combined_cost_function(spline, x_points)
+# println("Total cost: $cost")
+
+i = 0
+
+function objective_reflection(u, p)
+    """
+    Objective function for the optimization problem for the reflection
+        
+        u: Array - Optimization variables
+        p: Array - Problem parameters
+        """
+    r, κ_intermediate, Δ_intermediate = eval_reflection(u, p)
+    global i += 1
+    
+    #Define weights for the cost functions
+    w_kappa = 1
+    w1 = 20
+    w2 =1 #8 #10 #0.25
+    
+    objective_function_value_diff_to_amplitude_target = sum(abs2.(abs2.(r) .- amplitude_target))
+    # smoothness condition V1 w2 ~ 0.25
+    # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
+    # smoothness condition V2 w2 ~ 10
+    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    # # smoothness condition V3 w2 ~ 8
+    # objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+    # # smoothness condition V4 
+    # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
+    # # smoothness condition V5
+    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    # # smoothness condition V6 
+    κ_spline = scale(interpolate(κ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts)) 
+    Δ_spline = scale(interpolate(Δ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts))
+    objective_function_value_smoothness_condition = 1*combined_cost_function(κ_spline, collect(LinRange(0, L, npts)), true) + combined_cost_function(Δ_spline, collect(LinRange(0, L, npts)), false)
+    
+    push!(objective_function_values_diff_to_amplitude_target, objective_function_value_diff_to_amplitude_target)
+    push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
+    
+    # Plot intermediate steps of the optimization
+    if i % 1000 == 0
+        # print individual plots
+        p1 = plot(collect(-3:0.05:3), abs2.(r) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
+        plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.05:3), amplitude_target, label="amp target reflection", marker=:circle, linestyle=:dash)
+        p2 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
+        p3 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
+        p4 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        p5 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+
+        # Combine the plots into one figure with a 3x1 layout
+        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, layout=(5, 1),  size=(600, 1000))
+        savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
+        display(intermediate_plot_combined)
+    end
+
+
+    # Cost function maybe pearson correlation instead of abs2 eucledian distance
+    return w1*objective_function_value_diff_to_amplitude_target + w2*objective_function_value_smoothness_condition # only two abs2 here for well behaved cost function --> smooth optim function 
+end
+
+# Define a type for the tilted_parabola_model
+struct TiltedParabolaModel
+end
+
+function (model::TiltedParabolaModel)(x, p)
+    a, b, c, theta = p
+    y = a * x.^2 .+ b * x .+ c
+    rotation_matrix = [cos(theta) -sin(theta); sin(theta) cos(theta)]
+    coords = [x y]'
+    tilted_coords = rotation_matrix * coords
+    return tilted_coords[2, :]  # Return the y-coordinates after rotation
+end
+
+function objective_transmission(u, p)
+    """
+    Objective function for the optimization problem for the transmission
+        
+        u: Array - Optimization variables
+        p: Array - Problem parameters
+    """
+    t, κ_intermediate, Δ_intermediate = eval_transmission(u, p)
+    global i += 1
+    
+    #Define weights for the cost functions
+    w_kappa = 1
+    w_amp_diff = 1
+    w_phase_diff = 0.05
+    w_smooth = 5 #8 #10 #0.25
+
+    # Next step: test analytic solution for two transmission bands with simulation. Then optimize close to it. Then optimize only on phase and perfect transmission.
+
+    # Sample 20 equidistant points
+    n_samples = 20
+    sampled_x = collect(-3:0.05:3)
+    sampled_y = unwrap(angle.(t))
+        
+    # Initial parameter guesses
+    p0 = [1.0, 0.0, 0.0, 0.0]
+    
+    # Define the objective function for fitting
+    function fit_objective(p)
+        model = TiltedParabolaModel()
+        y_fit = model(sampled_x, p)
+        return sum(abs2.(y_fit - sampled_y))
+    end
+
+    # Define constraints: a > 0, 0.1 < a < 10
+    lower_bounds = [0.1, -Inf, -Inf, -Inf]
+    upper_bounds = [10.0, Inf, Inf, Inf]
+
+    # Perform constrained optimization using Optim.jl
+    result = optimize(fit_objective, lower_bounds, upper_bounds, p0, Fminbox(BFGS()))
+
+    fitted_params = Optim.minimizer(result)
+
+    # Define the fitted tilted parabola using the fitted parameters
+    model = TiltedParabolaModel()
+    fitted_phase_target = model(sampled_x, fitted_params)
+
+    # Objective function difference to target amplitude
+    objective_function_value_diff_to_amplitude_target = sum(abs2.(abs2.(t) .- amplitude_target))
+    
+    # Objective function difference to target phase
+    objective_function_value_diff_to_phase_target = sum(abs2.(unwrap(angle.(t)) .- fitted_phase_target))
+    
+    # Objective function smoothness condition
+    objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+    
+    push!(objective_function_values_diff_to_amplitude_target, objective_function_value_diff_to_amplitude_target)
+    push!(objective_function_values_diff_to_phase_target, objective_function_value_diff_to_phase_target)
+    push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
+    
+    # Plot intermediate steps of the optimization
+    if i % 1000 == 0
+        # print individual plots
+        p1 = plot(collect(-3:0.05:3), abs2.(t) .- amplitude_target, label="Difference", legend=:outertop, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
+        plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.05:3), amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
+        p2 = plot(collect(-3:0.05:3), unwrap(angle.(t)) .- fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
+        plot!(collect(-3:0.05:3), unwrap(angle.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.05:3), fitted_phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
+        p3 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized coupling coefficient κ(z)")
+        p4 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:outertopleft, label="Optimized Δ(z)")
+        p5 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        p6 = plot(objective_function_values_diff_to_phase_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to phase target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        p7 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+
+        p8 = plot(collect(-3:0.05:3), unwrap(angle.(t)) .- fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
+        plot!(collect(-3:0.05:3), unwrap(angle.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.05:3), fitted_phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
+
+        # Combine the plots into one figure with a 3x1 layout
+        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, p8, layout=(8, 1),  size=(900, 2300))
+        savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
+        display(intermediate_plot_combined)
+    end
+
+    return w_amp_diff*objective_function_value_diff_to_amplitude_target + w_smooth*objective_function_value_smoothness_condition + w_phase_diff*objective_function_value_diff_to_phase_target  
+end
+
+
+function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is the transmitted mode A the reflected mode
+    A, B = get_A_and_B(p)
+    number_of_gridpoints_in_z_for_heatmap = 1000
+    z_values = collect(LinRange(0, L, number_of_gridpoints_in_z_for_heatmap))
+    
+    # Unpack parameters
+    κ, Δ, δ₀ = p
+    κ = κ(z_values)        # Evaluate the coupling coefficient for the current position
+    Δ = Δ(z_values)        # Compute detuning
+
+    δ = δ₀ .- Δ   # Compute detuning
+
+    #Amplitude
+    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(A), ylabel="δ", xlabel="z", title="Reflection |A|^2")
+    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_amplitude_$timestamp.png")
+    display(plt)
+
+    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), log.(abs2.(A)), ylabel="δ", xlabel="z", title="Reflection Log(|A|^2)")
+    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_log_amplitude_$timestamp.png")
+    display(plt)
+
+    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(B), ylabel="δ", xlabel="z", title="Transmission |B|^2")
+    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_amplitude_$timestamp.png")
+    display(plt)
+
+    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), log.(abs2.(B)), ylabel="δ", xlabel="z", title="Transmission Log(|B|^2)")
+    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_log_amplitude_$timestamp.png")
+    display(plt)
+
+    #Phase
+    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), angle.(A), ylabel="δ", xlabel="z", title="Reflection Φ_A")
+    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
+    display(plt)
+
+    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), angle.(B), ylabel="δ", xlabel="z", title="Transmission Φ_B")
+    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
+    display(plt)
+end
+
+
+# The optimization variable(s)
+# Initial guess for corrugation profile
+xκ = 0.5*ones(npts)
+xΔ = zeros(npts) 
+npts_half = Int(npts*0.5)
+xΔ[1:npts_half] .= 1.0
+xΔ[npts_half+1:end] .= -1.0
+x0 = vcat(xκ, xΔ)
+
+# Problem parameters (i.e. constant, the algo does not touch these values)
+p = δ₀
+
+# Define bounds
+lb = Array{Float64}(undef, 1, length(xκ) + length(xΔ))
+ub = Array{Float64}(undef, 1, length(xκ) + length(xΔ))
+lb[1:length(xκ)] .= 0.0
+ub[1:length(xκ)] .= 2.0
+lb[length(xκ)+1:end] .= -2
+ub[length(xκ)+1:end] .= 2
+
+# Solve optimization problem
+prob_optim = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
+sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
+
+# Extracting the optimized κ and Λ
+κ = scale(interpolate(sol_optim.u[1:npts], BSpline(Linear())), range(0, L, length=npts))
+Δ = scale(interpolate(sol_optim.u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
+
+# Reflection spectrum
+h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, title="Optimized reflection spectrum", linestyle=:dash)
+plot!(collect(-3:0.05:3), abs2.(eval_reflection(x0, p)[1]), label="Initial guess")
+plot!(collect(-3:0.05:3), abs2.(eval_reflection(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
+savefig(plots_folder_path * "optimization_amplitude_target_initial_guess_$timestamp.png")
+display(h)
+
+# Transmission spectrum
+h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, title="Optimized transmission spectrum",  linestyle=:dash)
+plot!(collect(-3:0.05:3), abs2.(eval_transmission(x0, p)[1]), label="Initial guess")
+plot!(collect(-3:0.05:3), abs2.(eval_transmission(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
+savefig(plots_folder_path * "optimization_phase_target_initial_guess_$timestamp.png")
+display(h)
+
+# Plot actual points we are optimizing on into the results to avoid interpolation errors
+# Plotting κ - Coupling coefficient as function of the position  
+h = plot(0:0.05:L, κ(0:0.05:L), xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized coupling coefficient κ(z)")
+display(h)
+
+# Plotting Δ 
+h = plot(0:0.05:L, Δ(0:0.05:L), xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, label="Optimized Δ(z)")
+display(h)
+
+# Plotting heatmap over z and δ for phase and amplitude of mode A and B (reflection and transmission)
+const δ₀_heatmap = collect(LinRange(-3,3,1000))
+params = (κ, Δ, δ₀_heatmap)
+plot_heatmap_over_z_and_δ_for_transmission_and_reflection(params)
+
+# Save the script and the last values of the arrays to a .txt file
+script_filename = "Kappa_and_Lambda_transmission_optimization_single_core_BBO_adaptive_de_rand_1_bin_radiuslimited.jl"
+script_content = read(script_filename, String)
+
+last_value_diff_to_amplitude_target = objective_function_values_diff_to_amplitude_target[end]
+last_value_smoothness_condition = objective_function_values_smoothness_condition[end]
+println("Last value of objective_function_values_diff_to_amplitude_target: $last_value_diff_to_amplitude_target\n")
+println("Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
+
+output_filename = joinpath(plots_folder_path, "script_and_last_values.txt")
+
+open(output_filename, "w") do file
+    write(file, script_content)
+    write(file, "\n\n# Last values of the arrays\n")
+    write(file, "Last value of objective_function_values_diff_to_amplitude_target: $last_value_diff_to_amplitude_target\n")
+    write(file, "Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
+end
+
+println("Script and last values saved to $output_filename")
