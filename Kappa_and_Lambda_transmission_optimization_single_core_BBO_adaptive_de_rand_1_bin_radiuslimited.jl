@@ -2,7 +2,7 @@ using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, F
 using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/phase_optim_test_10.07.24/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/quadratic_phase_optim_flat_amp_target_25.07.24/"
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
     if !isdir(path)
@@ -18,7 +18,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 600 # seconds
+const max_time_optim = 6000 # seconds
 # Define the number of points in the optimization grid
 const npts = 20
 
@@ -60,7 +60,7 @@ u0[:, 2] .= 1.0
 
 ## Amplitude_target
 ## Flat band
-amplitude_target = abs.(collect(-3:0.05:3)) .< 3.0
+amplitude_target = abs.(collect(-3:0.05:3)) .< 3.1
 ## One bandgap
 # amplitude_target = abs.(collect(-3:0.05:3)) .< 1.0
 ## Two bandgaps
@@ -71,7 +71,7 @@ amplitude_target = abs.(collect(-3:0.05:3)) .< 3.0
 
 ## Phase_target
 ## quadratic phase
-phase_target = 0.5*δ₀.^2
+phase_target = 5*δ₀.^2
 
 
 function eval_reflection(u, p)
@@ -339,10 +339,10 @@ function objective_transmission(u, p)
     sampled_y = unwrap(angle.(t)) #tilted_y[sample_indices]
         
     # Initial parameter guesses
-    p0 = [5.0, 0.0, 0.0, 0.0]
+    p0 = [3, 0.0, 0.0, 0.0]
 
-    lower_p_bounds = [3, -Inf, -Inf, -Inf]
-    upper_p_bounds = [10.0, Inf, Inf, Inf]
+    lower_p_bounds = [3, -Inf, -Inf, -1]
+    upper_p_bounds = [3, Inf, Inf, 1]
     
     # lower_p = [1.0; 0.0]
     # upper_p = [2.0; 0.5]
@@ -392,8 +392,9 @@ function objective_transmission(u, p)
     push!(objective_function_values_diff_to_phase_target, objective_function_value_diff_to_phase_target)
     push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
     
+    
     # Plot intermediate steps of the optimization
-    if i % 1000 == 0
+    if i % 100 == 0
         # print individual plots
         p1 = plot(collect(-3:0.05:3), abs2.(t) .- amplitude_target, label="Difference", legend=:outertop, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
@@ -415,7 +416,7 @@ function objective_transmission(u, p)
         println("Fitted parameters: a=$(fitted_params[1]), b=$(fitted_params[2]), c=$(fitted_params[3]), theta=$(fitted_params[4])")
 
         # Combine the plots into one figure with a 3x1 layout
-        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(7, 1),  size=(900, 3000)) #2000
+        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(4, 2),  size=(2000, 2000)) #2000
         savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
         display(intermediate_plot_combined)
     end
@@ -524,7 +525,7 @@ display(h)
 
 
 # Transmission spectrum - phase
-h = plot(collect(-3:0.05:3), amplitude_target, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase transmission spectrum",  linestyle=:dash)
+h = plot(collect(-3:0.05:3), phase_target, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase transmission spectrum",  linestyle=:dash)
 plot!(collect(-3:0.05:3), unwrap(angle.(eval_transmission(x0, p)[1])), label="Initial guess")
 plot!(collect(-3:0.05:3), unwrap(angle.(eval_transmission(sol_optim.u, p)[1])), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_phase_target_transmission_$timestamp.png")
