@@ -155,7 +155,7 @@ using Random
 using Plots
 using LsqFit
 
-# Function to generate random angle for tilting
+# Function to generate random angle for tilting - between -0.05 and 0.05
 function random_angle()
     return -0.05 + (0.05 - (-0.05)) * rand()
 end

@@ -44,12 +44,6 @@ function coupled_mode_equations!(du::Array{ComplexF64,2}, u::Array{ComplexF64,2}
     dB = @view du[:, 2]
     A = @view u[:, 1]
     B = @view u[:, 2]
-    # println()
-    # println("size of delta, kappa, A and B inside coupled_mode_equations")
-    # print(size(δ))
-    # print(size(κ))
-    # print(size(A))
-    # print(size(B))
 
     # Compute RHS of the coupled mode equations
     @. dA = -1im * δ * A + κ * B
@@ -64,7 +58,7 @@ u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
 u0[:, 1] .= 0.0
 u0[:, 2] .= 1.0
 
-## amplitude_target
+## Amplitude_target
 ## One bandgap
 # amplitude_target = abs.(collect(-3:0.05:3)) .< 1.0
 ## Two bandgaps
@@ -73,7 +67,7 @@ amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two 
 # amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
 # amplitude_target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
 
-## phase_target
+## Phase_target
 ## quadratic phase
 phase_target = 0.5*δ₀.^2
 
@@ -98,7 +92,6 @@ function eval_reflection(u, p)
     sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan)
 
     # Transmission and reflection coefficients
-    # t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2]
     r = sol_coupled_modes.u[end][:, 1] ./ sol_coupled_modes.u[end][:, 2]
 
     # return r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediate, z_intermediate
@@ -125,7 +118,6 @@ function eval_transmission(u, p)
 
     # Transmission and reflection coefficients
     t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2] # In case of doubt test sol_coupled_modes.u[1][:, 1] ./ sol_coupled_modes.u[end][:, 2] but maybe already correct. Test it! 
-    # r = sol_coupled_modes.u[end][:, 1] ./ sol_coupled_modes.u[end][:, 2]
 
     # return r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediate, z_intermediate
     return t, κ_intermediate, Δ_intermediate
@@ -145,13 +137,9 @@ function get_A_and_B(p)
     sol_coupled_modes_all_z = solve(prob_coupled_modes_all_z, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z_for_heatmap)
 
     u = sol_coupled_modes_all_z.u
-    # println("print size of u")
-    # print(size(u))
     u = cat(u..., dims=3)
     A = u[:,1,:]./u[:,2,end]
     B = u[:,2,:]./u[:,2,end]
-    # println("size A inside get_r_of_mode_")
-    # print(size(A))
 
     return A, B
 end
@@ -254,7 +242,7 @@ function objective_reflection(u, p)
     push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
     
     # Plot intermediate steps of the optimization
-    if i % 3000 == 0
+    if i % 1000 == 0
         # print individual plots
         p1 = plot(collect(-3:0.05:3), abs2.(r) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
         plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
@@ -343,7 +331,7 @@ function objective_transmission(u, p)
     p0 = [1.0, 0.0, 0.0, 0.0]
     
     # Perform the fit
-    fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0)
+    fitted_params = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0)
     
 
     # Sample the fitted fitted parabola at the same x-values as the original unwrapped phase values
@@ -351,6 +339,10 @@ function objective_transmission(u, p)
 
     # Define the fitted tilted parabola using the fitted parameters
     fitted_phase_target = tilted_parabola_model(x, fitted_params)
+    # Define the fitted parabola without tilt and offset
+    untilted_fitted_phase_target = fitted_phase_target .- fitted_params[2] .- fitted_params[3] * x
+
+
     
 
     # Objective function difference to target amplitude
@@ -358,7 +350,8 @@ function objective_transmission(u, p)
     
     # Objective function difference to target phase
     # objective_function_value_diff_to_phase_target = sum(abs2.(angle.(t) .- phase_target))
-    objective_function_value_diff_to_phase_target = sum(abs2.(angle.(t) .- fitted_phase_target))
+    # Calculate the difference between the current unwrapped phase without tilt (removed via fitting) and offset and the target phase
+    objective_function_value_diff_to_phase_target = sum(abs2.(unwrap(angle.(t)) .- fitted_phase_target))
     
     # Objective function smoothness condition
     # smoothness condition V1 w2 ~ 0.25
@@ -395,8 +388,12 @@ function objective_transmission(u, p)
         p6 = plot(objective_function_values_diff_to_phase_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to phase target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         p7 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
 
+        p8 = plot(collect(-3:0.05:3), unwrap(angle.(t)) .- untilted_fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
+        plot!(collect(-3:0.05:3), unwrap(angle.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.05:3), untilted_fitted_phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
+
         # Combine the plots into one figure with a 3x1 layout
-        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(7, 1),  size=(900, 2000))
+        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, p8, layout=(7, 1),  size=(900, 2300)) #2000
         savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
         display(intermediate_plot_combined)
     end
