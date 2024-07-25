@@ -18,7 +18,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 20 # seconds
+const max_time_optim = 200 # seconds
 # Define the number of points in the optimization grid
 const npts = 20
 
@@ -338,9 +338,16 @@ function objective_transmission(u, p)
         
     # Initial parameter guesses
     p0 = [1.0, 0.0, 0.0, 0.0]
+
+    lower_p_bounds = [0.1, -Inf, -Inf, -Inf]
+    upper_p_bounds = [10.0, Inf, Inf, Inf]
     
+    # lower_p = [1.0; 0.0]
+    # upper_p = [2.0; 0.5]
+    # curve_fit(model, x, y, p; lower = lower_p, upper = upper_p)
+
     # Perform the fit
-    fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0)
+    fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0, lower = lower_p_bounds, upper = upper_p_bounds)
     fitted_params = coef(fit)
 
     # Sample the fitted fitted parabola at the same x-values as the original unwrapped phase values
