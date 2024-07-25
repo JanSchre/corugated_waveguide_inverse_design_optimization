@@ -18,7 +18,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 200 # seconds
+const max_time_optim = 600 # seconds
 # Define the number of points in the optimization grid
 const npts = 20
 
@@ -59,10 +59,12 @@ u0[:, 1] .= 0.0
 u0[:, 2] .= 1.0
 
 ## Amplitude_target
+## Flat band
+amplitude_target = abs.(collect(-3:0.05:3)) .< 3.0
 ## One bandgap
 # amplitude_target = abs.(collect(-3:0.05:3)) .< 1.0
 ## Two bandgaps
-amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
+# amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
 ## Three bandgaps
 # amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
 # amplitude_target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
@@ -337,9 +339,9 @@ function objective_transmission(u, p)
     sampled_y = unwrap(angle.(t)) #tilted_y[sample_indices]
         
     # Initial parameter guesses
-    p0 = [1.0, 0.0, 0.0, 0.0]
+    p0 = [5.0, 0.0, 0.0, 0.0]
 
-    lower_p_bounds = [0.1, -Inf, -Inf, -Inf]
+    lower_p_bounds = [3, -Inf, -Inf, -Inf]
     upper_p_bounds = [10.0, Inf, Inf, Inf]
     
     # lower_p = [1.0; 0.0]
@@ -408,6 +410,9 @@ function objective_transmission(u, p)
         # p8 = plot(collect(-3:0.05:3), unwrap(angle.(t)) .- untilted_fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
         # plot!(collect(-3:0.05:3), unwrap(angle.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
         # plot!(collect(-3:0.05:3), untilted_fitted_phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
+
+        # print parabola fit params 
+        println("Fitted parameters: a=$(fitted_params[1]), b=$(fitted_params[2]), c=$(fitted_params[3]), theta=$(fitted_params[4])")
 
         # Combine the plots into one figure with a 3x1 layout
         intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(7, 1),  size=(900, 3000)) #2000
@@ -505,8 +510,8 @@ display(h)
 
 # Reflection spectrum - phase
 h = plot(collect(-3:0.05:3), phase_target, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase reflection spectrum", linestyle=:dash)
-plot!(collect(-3:0.05:3), abs2.(eval_reflection(x0, p)[1]), label="Initial guess")
-plot!(collect(-3:0.05:3), abs2.(eval_reflection(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
+plot!(collect(-3:0.05:3), unwrap(angle.(eval_reflection(x0, p)[1])), label="Initial guess")
+plot!(collect(-3:0.05:3), unwrap(angle.(eval_reflection(sol_optim.u, p)[1])), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_phase_target_reflection_$timestamp.png")
 display(h)
 
