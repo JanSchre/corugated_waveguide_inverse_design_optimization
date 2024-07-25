@@ -1,5 +1,5 @@
 using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations
-using Optimization, OptimizationBBO
+using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/phase_optim_test_10.07.24/"
@@ -263,7 +263,16 @@ function objective_reflection(u, p)
     return w1*objective_function_value_diff_to_amplitude_target + w2*objective_function_value_smoothness_condition # only two abs2 here for well behaved cost function --> smooth optim function 
 end
 
-function tilted_parabola_model(x, p)
+# Define a type for the tilted_parabola_model
+struct TiltedParabolaModel
+end
+
+
+# function TiltedParabolaModel()
+#     return TiltedParabolaModel()
+# end
+
+function (model::TiltedParabolaModel)(x, p)
     a, b, c, theta = p
     y = a * x.^2 .+ b * x .+ c
     rotation_matrix = [cos(theta) -sin(theta); sin(theta) cos(theta)]
@@ -322,8 +331,8 @@ function objective_transmission(u, p)
 
     # Sample 20 equidistant points
     n_samples = 20
-    sample_indices = LinRange(1, length(tilted_x), n_samples)
-    sample_indices = round.(Int, sample_indices)
+    # sample_indices = LinRange(1, length(tilted_x), n_samples)
+    # sample_indices = round.(Int, sample_indices)
     sampled_x = collect(-3:0.05:3)  #tilted_x[sample_indices]
     sampled_y = unwrap(angle.(t)) #tilted_y[sample_indices]
         
@@ -331,16 +340,17 @@ function objective_transmission(u, p)
     p0 = [1.0, 0.0, 0.0, 0.0]
     
     # Perform the fit
-    fitted_params = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0)
-    
+    fit = curve_fit(TiltedParabolaModel(), sampled_x, sampled_y, p0)
+    # fitted_params = coef(fit)
 
     # Sample the fitted fitted parabola at the same x-values as the original unwrapped phase values
     x = collect(-3:0.05:3)
 
     # Define the fitted tilted parabola using the fitted parameters
-    fitted_phase_target = tilted_parabola_model(x, fitted_params)
+    # fitted_phase_target = tilted_parabola_model(x, fitted_params)
+    fitted_phase_target = TiltedParabolaModel()(x, fitted_params)
     # Define the fitted parabola without tilt and offset
-    untilted_fitted_phase_target = fitted_phase_target .- fitted_params[2] .- fitted_params[3] * x
+    # untilted_fitted_phase_target = fitted_phase_target .- fitted_params[2] .- fitted_params[3] * x
 
 
     
