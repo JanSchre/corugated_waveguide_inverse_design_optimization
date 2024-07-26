@@ -1,9 +1,11 @@
-using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations
+using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations,CSV ,DataFrames
 using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
-# plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/quadratic_phase_optim_flat_amp_target_26.07.24/"
-plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/quadratic_phase_optim_flat_amp_target_6000s_strictly_centered_parabola_26.07.24/"
+# local path
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/test_26.07.24/"
+# remote path
+# plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/test_26.07.24/"
 
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
@@ -20,7 +22,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 6000 # seconds
+const max_time_optim = 40 # seconds
 # Define the number of points in the optimization grid
 const npts = 20
 
@@ -30,10 +32,13 @@ const δ₀ = collect(-3:0.05:3) # Detuning (normalized units)
 # Length of the waveguide
 const L = 20.0
 
-# Define a global array for the objective function values 
+# Define a global arrays for the objective function values 
 global objective_function_values_diff_to_amplitude_target = []
 global objective_function_values_diff_to_phase_target = []
 global objective_function_values_smoothness_condition = []
+# Define global arrays for amplitude and phase values for reflection and transmission for extraction
+global reflection_amplitude_and_phase_array = [[], []]
+global transmission_amplitude_and_phase_array = [[], []]
 
 
 function coupled_mode_equations!(du::Array{ComplexF64,2}, u::Array{ComplexF64,2}, params, z)
@@ -256,6 +261,10 @@ function objective_reflection(u, p)
         p4 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         p5 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
 
+        # save amplitude and phase values for reflection
+        reflection_amplitude_and_phase_array[1] = abs2.(r)
+        reflection_amplitude_and_phase_array[2] = unwrap(angle.(r))
+
         # Combine the plots into one figure with a 3x1 layout
         intermediate_plot_combined = plot(p1, p2, p3, p4, p5, layout=(5, 1),  size=(600, 1000))
         savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
@@ -329,7 +338,7 @@ function objective_transmission(u, p)
     w_kappa = 1
     w_amp_diff = 1
     w_phase_diff = 0.05
-    w_smooth = 5 #8 #10 #0.25
+    w_smooth = 100 #8 #10 #0.25
 
 #    # Next step: test analytic solution for two transmission bands with simulation. Then optimize close to it. Then optimize only on phase and perfect transmission.
 
@@ -410,12 +419,16 @@ function objective_transmission(u, p)
         p6 = plot(objective_function_values_diff_to_phase_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to phase target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         p7 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
 
-        # p8 = plot(collect(-3:0.05:3), unwrap(angle.(t)) .- untilted_fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
-        # plot!(collect(-3:0.05:3), unwrap(angle.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
-        # plot!(collect(-3:0.05:3), untilted_fitted_phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
-
         # print parabola fit params 
         println("Fitted parameters: a=$(fitted_params[1]), b=$(fitted_params[2]), c=$(fitted_params[3]), theta=$(fitted_params[4])")
+
+        # Define global arrays for amplitude and phase values for reflection and transmission for extraction
+        # global reflection_amplitude_and_phase_array = []
+        # global transmission_amplitude_and_phase_array = []
+
+        # save amplitude and phase values for transmission
+        transmission_amplitude_and_phase_array[1] = abs2.(t)
+        transmission_amplitude_and_phase_array[2] = unwrap(angle.(t))
 
         # Combine the plots into one figure with a 3x1 layout
         intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(4, 2),  size=(2000, 2000)) #2000
@@ -466,19 +479,28 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is th
     plt = heatmap(sort!(z_values), sort!(real.(δ₀)), angle.(B), ylabel="δ", xlabel="z", title="Transmission Φ_B")
     savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
     display(plt)
+
+    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), unwrap(angle.(A), dims=2), ylabel="δ", xlabel="z", title="Unwrapped Reflection Φ_A")
+    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
+    display(plt)
+
+    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), unwrap(angle.(B), dims=2), ylabel="δ", xlabel="z", title="Unwrapped Transmission Φ_B")
+    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
+    display(plt)
 end
 
 
 # The optimization variable(s)
 # Initial guess for corrugation profile
-xκ = 0.5*ones(npts)
+# xκ = 0.5*ones(npts)
+xκ = zeros(npts)
 xΔ = zeros(npts) 
 npts_half = Int(npts*0.5)
 # xΔ[1:npts_half-5] .= 1.0
 # xΔ[npts_half-5+1:npts_half+1+5-1] .= 1.0
 # xΔ[npts_half+1+5:end] .= -1.0
-xΔ[1:npts_half] .= 1.0
-xΔ[npts_half+1:end] .= -1.0
+# xΔ[1:npts_half] .= 1.0
+# xΔ[npts_half+1:end] .= -1.0
 x0 = vcat(xκ, xΔ)
 
 # Problem parameters (i.e. constant, the algo does not touch these values)
@@ -488,8 +510,10 @@ p = δ₀
 # Define bounds
 lb = Array{Float64}(undef, 1, length(xκ) + length(xΔ))
 ub = Array{Float64}(undef, 1, length(xκ) + length(xΔ))
+# Bounds for xκ
 lb[1:length(xκ)] .= 0.0
 ub[1:length(xκ)] .= 2.0
+# Bounds for xΔ
 lb[length(xκ)+1:end] .= -2
 ub[length(xκ)+1:end] .= 2
 
@@ -550,6 +574,32 @@ const δ₀_heatmap = collect(LinRange(-3,3,1000))
 params = (κ, Δ, δ₀_heatmap)
 plot_heatmap_over_z_and_δ_for_transmission_and_reflection(params)
 
+# Save and extract amplitude and phase arrays
+# Final save of amplitude and phase values for reflection and transmission
+transmission_amplitude_and_phase_array[1] = abs2.(eval_transmission(sol_optim.u, p)[1])
+transmission_amplitude_and_phase_array[2] = unwrap(angle.(eval_transmission(sol_optim.u, p)[1]))
+reflection_amplitude_and_phase_array[1] = abs2.(eval_reflection(sol_optim.u, p)[1])
+reflection_amplitude_and_phase_array[2] = unwrap(angle.(eval_reflection(sol_optim.u, p)[1]))
+
+# Create a DataFrames from the arrays
+df1 = DataFrame(
+    amplitude_reflection = reflection_amplitude_and_phase_array[1],
+    phase_reflection = reflection_amplitude_and_phase_array[2],
+    amplitude_transmission = transmission_amplitude_and_phase_array[1],
+    phase_transmission = transmission_amplitude_and_phase_array[2]
+)
+df2 = DataFrame(
+    objective_function_values_diff_to_amplitude_target = objective_function_values_diff_to_amplitude_target,
+    objective_function_values_diff_to_phase_target = objective_function_values_diff_to_phase_target,
+    objective_function_values_smoothness_condition = objective_function_values_smoothness_condition,
+)
+
+# Define the file path
+file_path_amp_and_phase_results = joinpath(plots_folder_path, "results_reflection_and_transmission_amplitude_and_phase.csv")
+file_path_objective_function_values = joinpath(plots_folder_path, "results_objective_function_values.csv")
+CSV.write(file_path_amp_and_phase_results, df1)
+CSV.write(file_path_objective_function_values, df2)
+
 # Save the script and the last values of the arrays to a .txt file
 # Step 1: Read the entire script file
 script_filename = "Kappa_and_Lambda_transmission_optimization_single_core_BBO_adaptive_de_rand_1_bin_radiuslimited.jl"
@@ -557,8 +607,11 @@ script_content = read(script_filename, String)
 
 # Step 2: Access the last elements of the arrays
 last_value_diff_to_amplitude_target = objective_function_values_diff_to_amplitude_target[end]
+last_value_diff_to_phase_target = objective_function_values_diff_to_phase_target[end]
 last_value_smoothness_condition = objective_function_values_smoothness_condition[end]
+println()
 println("Last value of objective_function_values_diff_to_amplitude_target: $last_value_diff_to_amplitude_target\n")
+println("Last value of objective_function_values_diff_to_phase_target: $last_value_diff_to_phase_target\n")
 println("Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
 
 # Step 3: Write to a .txt file
