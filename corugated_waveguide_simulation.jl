@@ -1,4 +1,3 @@
-# Gitlab sync test v6
 """
 This Julia program is designed to simulate a corrugated waveguide using various mathematical and scientific computing libraries.
 

@@ -1,4 +1,3 @@
-# Gitlab sync v5 test sdf
 using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations,CSV ,DataFrames
 using Optimization, OptimizationBBO, LsqFit
 
