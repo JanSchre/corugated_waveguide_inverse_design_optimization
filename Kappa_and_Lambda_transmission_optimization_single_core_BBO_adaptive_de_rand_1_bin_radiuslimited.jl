@@ -3,9 +3,10 @@ using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 # local path
-# plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/test_26.07.24/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test/"
 # remote path
-plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24/"
+# plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
+# quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
 
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
@@ -22,12 +23,12 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 6000 # seconds
+const max_time_optim = 300 # seconds
 # Define the number of points in the optimization grid
 const npts = 20
 
 # Range of detunings to covers
-const δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
+const δ₀ = collect(-3:0.005:3) # Detuning (normalized units) 
 
 # Length of the waveguide
 const L = 20.0
@@ -59,7 +60,7 @@ end
 
 
 # Inintial conditions
-u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
+u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.005:3), 1), 2))
 # For benchmarking:
 # u0 = Array{ComplexF64,2}(undef, (size(collect(LinRange(-3,3,2000)), 1), 2))
 u0[:, 1] .= 0.0
@@ -67,9 +68,9 @@ u0[:, 2] .= 1.0
 
 ## Amplitude_target
 ## Flat band
-amplitude_target = abs.(collect(-3:0.05:3)) .< 3.1
+amplitude_target = abs.(collect(-3:0.005:3)) .< 3.1
 ## One bandgap
-# amplitude_target = abs.(collect(-3:0.05:3)) .< 1.0
+# amplitude_target = abs.(collect(-3:0.005:3)) .< 1.0
 ## Two bandgaps
 # amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) # two bandgaps # try to make a own guess. # make connection to Haus 2 kappa guess for inf grating
 ## Three bandgaps
@@ -79,6 +80,73 @@ amplitude_target = abs.(collect(-3:0.05:3)) .< 3.1
 ## Phase_target
 ## quadratic phase
 phase_target = 5*δ₀.^2
+
+
+
+
+function custom_unwrap(phase, threshold_to_pi=  1.2)
+    n = length(phase)
+    threshold = pi - threshold_to_pi
+    unwrapped_phase = copy(phase)  # Create a copy to hold the unwrapped phase
+    for i in 2:n
+        delta = unwrapped_phase[i] .- unwrapped_phase[i-1]
+        if delta > threshold
+            unwrapped_phase[i:end] .-= (2pi - 2*threshold_to_pi)
+        elseif delta < -threshold
+            unwrapped_phase[i:end] .+= (2pi - 2*threshold_to_pi)
+        end
+    end
+    return unwrapped_phase
+end
+
+
+function custom_unwrap2(phase, threshold_to_pi = 0.4)
+    n = length(phase)
+    threshold = pi - threshold_to_pi
+    unwrapped_phase = copy(phase)  # Create a copy to hold the unwrapped phase
+    for i in 2:n
+        delta = unwrapped_phase[i] .- unwrapped_phase[i-1]
+        if delta > threshold
+            unwrapped_phase[i:end] .-= (2pi - 2*threshold_to_pi)
+        elseif delta < -threshold
+            unwrapped_phase[i:end] .+= (2pi - 2*threshold_to_pi)
+        end
+    end
+    return unwrapped_phase
+end
+
+
+function max_consecutive_difference(arr::AbstractVector)
+    # Ensure the array has at least two elements
+    if length(arr) < 2
+        throw(ArgumentError("Array must have at least two elements"))
+    end
+
+    # Calculate the differences between consecutive elements
+    differences = diff(arr)
+
+    # Find and return the maximum difference
+    return maximum(abs.(differences))
+end
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 
 
 function eval_reflection(u, p)
@@ -253,9 +321,9 @@ function objective_reflection(u, p)
     # Plot intermediate steps of the optimization
     if i % 2000 == 0
         # print individual plots
-        p1 = plot(collect(-3:0.05:3), abs2.(r) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
-        plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
-        plot!(collect(-3:0.05:3), amplitude_target, label="amp target reflection", marker=:circle, linestyle=:dash)
+        p1 = plot(collect(-3:0.005:3), abs2.(r) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
+        plot!(collect(-3:0.005:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.005:3), amplitude_target, label="amp target reflection", marker=:circle, linestyle=:dash)
         p2 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
         p3 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
         p4 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
@@ -310,9 +378,9 @@ function objective_transmission(u, p)
     # # Plot intermediate steps of the optimization
     # if i % 100 == 0
     #     # print individual plots
-    #     p1 = plot(collect(-3:0.05:3), abs2.(t) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO) transmission - Iter $i", xlabel="δ", ylabel="Amplitude")
-    #     plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
-    #     plot!(collect(-3:0.05:3), amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
+    #     p1 = plot(collect(-3:0.005:3), abs2.(t) .- amplitude_target, label="Difference", legend=:bottom, title="CorruWaveOptim (BBO) transmission - Iter $i", xlabel="δ", ylabel="Amplitude")
+    #     plot!(collect(-3:0.005:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
+    #     plot!(collect(-3:0.005:3), amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
     #     p2 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized coupling coefficient κ(z)")
     #     p3 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:bottom, label="Optimized Δ(z)")
     #     p4 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target amp", legend=false, marker=:circle, markersize=1, linestyle=:dot)
@@ -325,7 +393,7 @@ function objective_transmission(u, p)
     # # Cost function maybe pearson correlation instead of abs2 eucledian distance
     # return objective_function_value # only two abs2 here for well behaved cost function --> smooth optim function 
 
- """
+    """
     Objective function for the optimization problem for the transmission
         
         u: Array - Optimization variables
@@ -346,18 +414,9 @@ function objective_transmission(u, p)
     n_samples = 20
     # sample_indices = LinRange(1, length(tilted_x), n_samples)
     # sample_indices = round.(Int, sample_indices)
-    sampled_x = collect(-3:0.05:3)  #tilted_x[sample_indices]
+    sampled_x = collect(-3:0.005:3)  #tilted_x[sample_indices]
     sampled_y = unwrap(angle.(t)) #tilted_y[sample_indices]
-    # println(angle.(t))
-    # println(unwrap(angle.(t)))
-
-
-    # Plot the original phase
-    plt6 = plot(angle.(t), title="Original Phase", xlabel="Index", ylabel="Phase")
-    # Plot the unwrapped phase
-    plot!(unwrap(angle.(t)), title="Unwrapped Phase", xlabel="Index", ylabel="Phase")
-
-
+   
     # Initial parameter guesses
     p0 = [3, 0.0, 0.0, 0.0]
 
@@ -373,7 +432,7 @@ function objective_transmission(u, p)
     fitted_params = coef(fit)
 
     # Sample the fitted fitted parabola at the same x-values as the original unwrapped phase values
-    x = collect(-3:0.05:3)
+    x = collect(-3:0.005:3)
 
     # Define the fitted tilted parabola using the fitted parameters
     # fitted_phase_target = tilted_parabola_model(x, fitted_params)
@@ -414,14 +473,42 @@ function objective_transmission(u, p)
     
     
     # Plot intermediate steps of the optimization
-    if i % 1000 == 0
+    if i % 100 == 0
+
+        println(angle.(t))
+        println(unwrap(angle.(t)))
+        println(custom_unwrap(angle.(t)))
+
+        println("Size of original phase angles array:")
+        println(size(angle.(t)))
+        println("Unwrapped phase angles:")
+        println(size(unwrap(angle.(t))))
+        println("Custom unwrapped phase angles:")
+        println(size(custom_unwrap(angle.(t))))
+
+        
+        println("Maximum consecutive difference angle.(t): ", max_consecutive_difference(angle.(t)))  
+        println("Maximum consecutive difference unwrap(angle.(t)): ", max_consecutive_difference(unwrap(angle.(t))))
+        println("Maximum consecutive difference custom_unwrap(angle.(t)): ", max_consecutive_difference(custom_unwrap(angle.(t)))) 
+        println("Maximum consecutive difference custom_unwrap(angle.(t)): ", max_consecutive_difference(custom_unwrap2(angle.(t))))    
+
+
+
+        
+
+        # Plot the original phase
+        plt6 = plot(angle.(t), title="Original Phase", xlabel="Index", ylabel="Phase")
+        # Plot the unwrapped phase
+        plot!(custom_unwrap(angle.(t)), title="Unwrapped Phase", xlabel="Index", ylabel="Phase")
+        display(plt6)
+
         # print individual plots
-        p1 = plot(collect(-3:0.05:3), abs2.(t) .- amplitude_target, label="Difference", legend=:outertop, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
-        plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
-        plot!(collect(-3:0.05:3), amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
-        p2 = plot(collect(-3:0.05:3), unwrap(angle.(t)) .- fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
-        plot!(collect(-3:0.05:3), unwrap(angle.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
-        plot!(collect(-3:0.05:3), fitted_phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
+        p1 = plot(collect(-3:0.005:3), abs2.(t) .- amplitude_target, label="Difference", legend=:outertop, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
+        plot!(collect(-3:0.005:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.005:3), amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
+        p2 = plot(collect(-3:0.005:3), unwrap(angle.(t)) .- fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
+        plot!(collect(-3:0.005:3), unwrap(angle.(t)), label="current transmission", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.005:3), fitted_phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
         p3 = plot(LinRange(0,L,npts), κ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized coupling coefficient κ(z)")
         p4 = plot(LinRange(0,L,npts), Δ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized Δ(z)")
         p5 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
@@ -538,46 +625,46 @@ sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtim
 
 # End evaluation plots for the optimized solution in amplitude and phase
 # Reflection spectrum - amplitude
-h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, title="Optimized amplitude reflection spectrum", linestyle=:dash)
-plot!(collect(-3:0.05:3), abs2.(eval_reflection(x0, p)[1]), label="Initial guess")
-plot!(collect(-3:0.05:3), abs2.(eval_reflection(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
+h = plot(collect(-3:0.005:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, title="Optimized amplitude reflection spectrum", linestyle=:dash)
+plot!(collect(-3:0.005:3), abs2.(eval_reflection(x0, p)[1]), label="Initial guess")
+plot!(collect(-3:0.005:3), abs2.(eval_reflection(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_amplitude_target_reflection_$timestamp.png")
 display(h)
 
 # Reflection spectrum - phase
-h = plot(collect(-3:0.05:3), phase_target, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase reflection spectrum", linestyle=:dash)
-plot!(collect(-3:0.05:3), unwrap(angle.(eval_reflection(x0, p)[1])), label="Initial guess")
-plot!(collect(-3:0.05:3), unwrap(angle.(eval_reflection(sol_optim.u, p)[1])), label="Optimized", marker=:diamond, linestyle=:dot)
+h = plot(collect(-3:0.005:3), phase_target, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase reflection spectrum", linestyle=:dash)
+plot!(collect(-3:0.005:3), unwrap(angle.(eval_reflection(x0, p)[1])), label="Initial guess")
+plot!(collect(-3:0.005:3), unwrap(angle.(eval_reflection(sol_optim.u, p)[1])), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_phase_target_reflection_$timestamp.png")
 display(h)
 
 # Transmission spectrum - amplitude
-h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, title="Optimized amplitude transmission spectrum",  linestyle=:dash)
-plot!(collect(-3:0.05:3), abs2.(eval_transmission(x0, p)[1]), label="Initial guess")
-plot!(collect(-3:0.05:3), abs2.(eval_transmission(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
+h = plot(collect(-3:0.005:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, title="Optimized amplitude transmission spectrum",  linestyle=:dash)
+plot!(collect(-3:0.005:3), abs2.(eval_transmission(x0, p)[1]), label="Initial guess")
+plot!(collect(-3:0.005:3), abs2.(eval_transmission(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_amplitude_target_transmission_$timestamp.png")
 display(h)
 
 
 # Transmission spectrum - phase
-h = plot(collect(-3:0.05:3), phase_target, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase transmission spectrum",  linestyle=:dash)
-plot!(collect(-3:0.05:3), unwrap(angle.(eval_transmission(x0, p)[1])), label="Initial guess")
-plot!(collect(-3:0.05:3), unwrap(angle.(eval_transmission(sol_optim.u, p)[1])), label="Optimized", marker=:diamond, linestyle=:dot)
+h = plot(collect(-3:0.005:3), phase_target, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase transmission spectrum",  linestyle=:dash)
+plot!(collect(-3:0.005:3), unwrap(angle.(eval_transmission(x0, p)[1])), label="Initial guess")
+plot!(collect(-3:0.005:3), unwrap(angle.(eval_transmission(sol_optim.u, p)[1])), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_phase_target_transmission_$timestamp.png")
 display(h)
 
 
 # Plot actual points we are optimizing on into the results to avoid interpolation errors
 # Plotting κ - Coupling coefficient as function of the position  
-h = plot(0:0.05:L, κ(0:0.05:L), xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized coupling coefficient κ(z)")
+h = plot(0:0.005:L, κ(0:0.005:L), xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized coupling coefficient κ(z)")
 display(h)
 
 # Plotting Δ 
-h = plot(0:0.05:L, Δ(0:0.05:L), xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, label="Optimized Δ(z)")
+h = plot(0:0.005:L, Δ(0:0.005:L), xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, label="Optimized Δ(z)")
 display(h)
 
 # Plotting heatmap over z and δ for phase and amplitude of mode A and B (reflection and transmission)
-# params = κ(0:0.05:L), Δ(0:0.05:L), δ₀
+# params = κ(0:0.005:L), Δ(0:0.005:L), δ₀
 # z = collect(LinRange(0, L, 121))
 const δ₀_heatmap = collect(LinRange(-3,3,1000))
 params = (κ, Δ, δ₀_heatmap)
