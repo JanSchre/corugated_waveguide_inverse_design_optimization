@@ -348,7 +348,16 @@ function objective_transmission(u, p)
     # sample_indices = round.(Int, sample_indices)
     sampled_x = collect(-3:0.05:3)  #tilted_x[sample_indices]
     sampled_y = unwrap(angle.(t)) #tilted_y[sample_indices]
-        
+    # println(angle.(t))
+    # println(unwrap(angle.(t)))
+
+
+    # Plot the original phase
+    plt6 = plot(angle.(t), title="Original Phase", xlabel="Index", ylabel="Phase")
+    # Plot the unwrapped phase
+    plot!(unwrap(angle.(t)), title="Unwrapped Phase", xlabel="Index", ylabel="Phase")
+
+
     # Initial parameter guesses
     p0 = [3, 0.0, 0.0, 0.0]
 
