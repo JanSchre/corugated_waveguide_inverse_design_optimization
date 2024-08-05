@@ -1,3 +1,5 @@
+using Plots
+
 # Plan:
 # - give back consecutive differences
 # - define threshold for max difference allowed.
@@ -76,7 +78,7 @@ data = [-2.9094056338443854, -3.0282750445065814, 3.1365214708894986, 3.01900456
 
 
 
-corrected_data = eliminate_jumps(data, 0.5)
+corrected_data = eliminate_jumps(data, 3.5)
 
 
 function custom_unwrap(phase, threshold_to_pi=  2.2)
@@ -137,6 +139,102 @@ for threshold in thresholds
 end
 
 combined_plot = plot(plots..., layout=(length(thresholds)÷2, 2), size=(900, 900))
+
+
+
+function eliminate_jumps_2d(data::Array{Float64, 2}, threshold::Float64, dim::Int)
+    n1, n2 = size(data)
+    corrected_data = copy(data)  # Create a copy of the data to modify
+
+    if dim == 1  # Eliminate jumps along rows
+        for j in 1:n2
+            corrected_data[:, j] = eliminate_jumps(data[:, j], threshold)
+        end
+    elseif dim == 2  # Eliminate jumps along columns
+        for i in 1:n1
+            corrected_data[i, :] = eliminate_jumps(data[i, :], threshold)
+        end
+    else
+        error("Dimension must be 1 (rows) or 2 (columns)")
+    end
+
+    return corrected_data
+end
+
+
+
+
+
+
+
+
+
+
+
+
+######################################################################
+function eliminate_jumps_2d(data::Array{Float64, 2}, threshold::Float64, dim::Int)
+    n1, n2 = size(data)
+    corrected_data = copy(data)  # Create a copy of the data to modify
+
+    if dim == 1  # Eliminate jumps along rows
+        for j in 1:n2
+            corrected_data[:, j] = eliminate_jumps(data[:, j], threshold)
+        end
+    elseif dim == 2  # Eliminate jumps along columns
+        for i in 1:n1
+            corrected_data[i, :] = eliminate_jumps(data[i, :], threshold)
+        end
+    else
+        error("Dimension must be 1 (rows) or 2 (columns)")
+    end
+
+    return corrected_data
+end
+
+function eliminate_jumps(data::Array{Float64}, threshold::Float64)
+    n = length(data)
+    corrected_data = copy(data)  # Create a copy of the data to modify
+    jump_adjustments = Float64[]  # Array to store the size of adjustments
+
+    # Calculate differences and identify jumps
+    for i in 2:n
+        delta = corrected_data[i] - corrected_data[i-1]
+        if abs(delta) > threshold
+            push!(jump_adjustments, delta)  # Store the delta that exceeds the threshold
+        else
+            push!(jump_adjustments, 0.0)  # No adjustment needed
+        end
+    end
+
+    # Apply adjustments for detected jumps
+    for i in 2:n
+        if jump_adjustments[i-1] != 0  # Check if there was a jump
+            adjustment = jump_adjustments[i-1]
+            # Decide direction of the adjustment
+            if adjustment > threshold
+                corrected_data[i:end] .-= adjustment
+            elseif adjustment < -threshold
+                corrected_data[i:end] .+= -adjustment
+            end
+        end
+    end
+
+    return corrected_data
+end
+
+# Example usage
+z_values = sort!(rand(100))  # Example z_values
+δ₀ = sort!(rand(100))       # Example δ₀ values
+B = rand(100, 100)          # Example matrix B
+
+processed_B = eliminate_jumps_2d(angle.(reshape(B, size(B))), 2.5, 2)
+
+using Plots
+plt = heatmap(z_values, δ₀, processed_B, ylabel="δ", xlabel="z", title="Unwrapped Transmission Φ_B")
+# savefig("optimization_heatmap_over_z_and_δ_for_transmission_phase.png")
+display(plt)
+
 
 
 
