@@ -17,14 +17,14 @@ the complex transmission t = B(z=0)/B(z=L) = B(z=0)  as B(z=L) was normalized to
 
 """
 
-using Dates,DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW
+using Dates,DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations, DataInterpolations
 
 # Get the current date and time
 now = Dates.now()
 timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Global Parameters
-L = 20.0
+L = 10.0
 number_of_gridpoints_in_z = 1000
 z_values = LinRange(0, L, number_of_gridpoints_in_z)  # Create a linear range of z values
 
@@ -39,40 +39,21 @@ z_values = LinRange(0, L, number_of_gridpoints_in_z)  # Create a linear range of
 # delta_z(z) = z^2
 # delta_z(z) = z
 
-# Grid of δ values #TODO: check subtility of generating δ values with Thibault
-# const δ::Array{ComplexF64, 1} = Float64.(new_z_values)
-# δ::Array{Float64, 1} = Float64.(delta_z.(z_values))  #TODO: Can δ be constant? 
-#TODO: Decouple into beta and Lambda
-# δ = collect(-5:(2L/number_of_gridpoints_in_z):5)
-# beta_z(z) = z.^2
-# Lambda_z(z) = 15*sin.(z) # Delta = pi/Lambda -> Lambda = pi/Delta 
-# δ = δ₀ .- Δ(z)
-
-# Equivalently to defining an analytic Lambda_z we can also provide Δ(z) as an array of length number_of_gridpoints_in_z
-xκ = 0.5*ones(number_of_gridpoints_in_z)
-xκ[1:Int(number_of_gridpoints_in_z*(3/8))] .= 0.75
-# xκ[Int(number_of_gridpoints_in_z*(3/8))+1:Int(number_of_gridpoints_in_z*(5/8))] .= 0.5
-xκ[Int(number_of_gridpoints_in_z*(5/8))+1:end] .= 0.75
-xΔ = zeros(number_of_gridpoints_in_z) 
-# number_of_gridpoints_in_z_half = Int(number_of_gridpoints_in_z*0.5)
-# xΔ[1:npts_half-5] .= 1.0
-# xΔ[npts_half-5+1:npts_half+1+5-1] .= 1.0
-# xΔ[npts_half+1+5:end] .= -1.0
-xΔ[1:Int(number_of_gridpoints_in_z*(3/8))] .= -2.25
-xΔ[Int(number_of_gridpoints_in_z*(3/8))+1:Int(number_of_gridpoints_in_z*(5/8))] .= 0
-xΔ[Int(number_of_gridpoints_in_z*(5/8))+1:end] .= 2.25
-# x0 = vcat(xκ, xΔ)
+# Function to compute κ(z) and δ(z) - linear interpolation
+κ = linear_interpolation([0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10], [2.2, 2.4, 2.5, 3, 3.5, 5.3, 6.1]) 
+Λ = linear_interpolation([0.0, 3.0, 5.0, 10.0], [0, 1.5, 2, 3])
+# Frunction to compute β(z) and Λ(z) - Quadratic interpolation
+# κ = QuadraticInterpolation([0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10], [2.2, 2.4, 2.5, 3, 3.5, 5.3, 6.1], extrapolate=true) 
+# Λ = QuadraticInterpolation([0.0, 3.0, 5.0, 10.0], [0, -0.5, -3, 3], extrapolate=true)
 
 δ₀ = LinRange(-3, 3, 1000)
-δ = δ₀ .- xΔ
+δ = δ₀ .- Λ.(z_values)
 
 function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 2}, p, z)
-    # coupled_mode_equations is called many times by ODEProblem and assigns Float64 values to κ, β, and Λ
     # z = collect(LinRange(0, L, number_of_gridpoints_in_z))
-    # κ = p[1](z)  # kappa_z(z)  # Kappa is dynamically computed at each z
-    κ = xκ
+    κ = p[1](z)  # kappa_z(z)  # Kappa is dynamically computed at each z
     # β = p[2](z)  # beta_z(z) 
-    # Λ = p[3](z)  # Lambda_z(z)
+    Λ = p[3](z)  # Lambda_z(z)
     
     
     dA = @view du[:, 1]
@@ -81,8 +62,8 @@ function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 
     B = @view u[:, 2]
     
     # Might be improved by using matrix operations instad of two separate equations
-    @. dA = -1im * δ * A + κ * B
-    @. dB = 1im * δ * B + conj(κ) * A
+    @. dA = -1im * (δ₀ - Λ) * A + κ * B
+    @. dB = 1im * (δ₀ - Λ) * B + conj(κ) * A
 end
 
 # Initial conditions
@@ -90,13 +71,7 @@ u0 = Array{ComplexF64, 2}(undef, (number_of_gridpoints_in_z, 2))
 u0[:, 1] .= 0.0
 u0[:, 2] .= 1.0
 
-# delta_z(z) = beta_z(z) - π./Lambda_z(z)
-
-# Full simulation
-# p=(kappa_z, beta_z, Lambda_z, delta_z)
-# small scale simulation with only kappa_z and constant delta
-# p=(kappa_z, δ)
-p=(xκ, δ) 
+p=(κ, δ, Λ) 
 
 prob = ODEProblem{true}(coupled_mode_equations!, u0, (0, L), p) 
 sol = solve(prob, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z) 
@@ -175,7 +150,8 @@ end
 function plot_kappa_z(L)
     z = range(0, stop=L, length=number_of_gridpoints_in_z)
     # κz = kappa_z.(z)
-    κz = xκ
+    # κz = xκ
+    κz = κ.(z)
     plt = plot(z, κz, label="κ(z)", title="Plot of κ(z) from 0 to L=$L", xlabel="z", ylabel="κ(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_kappa_z_$timestamp.png")
     display(plt)
@@ -193,7 +169,8 @@ end
 function plot_Lambda_z(L)
     z = range(0, stop=L, length=number_of_gridpoints_in_z)
     # Λz = Lambda_z(z)
-    Λz = pi./xΔ
+    # Λz = pi./xΔ
+    Λz = Λ.(z)
     plt = plot(z, Λz, label="Λ(z)", title="Plot of Λ(z) from 0 to L=$L", xlabel="z", ylabel="Λ(z)", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_Lambda_z_$timestamp.png")
     display(plt)
@@ -212,12 +189,12 @@ function plot_amplitude_reflectivity_over_delta(L)
    
     r, A, B = get_r_of_mode_a(δ, L) # Vector{ComplexF64}(2000,)
     
-    plt1 = plot(abs.(δ[:,1]), abs.(r[:,2,1]), label="Amp_R(δ)", title="Amplitude of mode B over δ at z=0", xlabel="δ", ylabel="Amplitude of R", legend=:top)
+    plt1 = plot(δ[:,1], abs.(r[:,2,1]), label="Amp_R(δ)", title="Amplitude of mode B over δ at z=0", xlabel="δ", ylabel="Amplitude of R", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_reflectivity_over_delta_$timestamp.png")
     display(plt1)
-    plt2 = plot(abs.(δ[:,1]), abs.(r[:,2,1]).^2, label="R^2(δ)", title="Amplitude^2 of mode B over δ at z=0", xlabel="δ", ylabel="|R|^2", legend=:top)
-    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_squared_reflectivity_over_delta_$timestamp.png")
-    display(plt2)
+    # plt2 = plot(δ[:,1], abs.(r[:,2,1]).^2, label="R^2(δ)", title="Amplitude^2 of mode B over δ at z=0", xlabel="δ", ylabel="|R|^2", legend=:top)
+    # savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_squared_reflectivity_over_delta_$timestamp.png")
+    # display(plt2)
 end
 
 function animated_over_z_plot_amplitude_reflectivity_over_delta(L)
@@ -341,8 +318,14 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L) # B is th
     plt = heatmap(sort!(sol.t), sort!(real.(δ)), angle.(A), ylabel="δ", xlabel="z", title="Reflection Φ_A")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
     display(plt)
+    plt = heatmap(sort!(sol.t), sort!(real.(δ)), unwrap(angle.(A),dims=2), ylabel="δ", xlabel="z", title="Unwrapped Reflection Φ_A")
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_unwrapped_reflection_phase_$timestamp.png")
+    display(plt)
     plt = heatmap(sort!(sol.t), sort!(real.(δ)), angle.(B), ylabel="δ", xlabel="z", title="Transmission Φ_B")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
+    display(plt)
+    plt = heatmap(sort!(sol.t), sort!(real.(δ)), unwrap(angle.(B),dims=2), ylabel="δ", xlabel="z", title="Unwrapped Transmission Φ_B")
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_unwrapped_transmisson_phase_$timestamp.png")
     display(plt)
 end
 
@@ -355,7 +338,7 @@ function main()
         plot_beta_z(L)
         plot_phase_reflectivity_over_delta(L)
         plot_amplitude_reflectivity_over_delta(L)
-        plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
+        # plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
         # animated_over_z_plot_amplitude_reflectivity_over_delta(L)
         # animated_over_z_plot_phase_reflectivity_over_delta(L)
         # animated_over_z_plot_phase_and_amplitude_reflectivity_over_delta_polar(δ)
@@ -366,24 +349,6 @@ function main()
 
     end
 end
-
-# OPTIMIZATION - First attempt by Jan
-
-
-
-
-# # Concept for Optimization: 
-
-# # Parameter functions to be optimized: 
-# # delta(z): Detuning parameter: beta(z) - pi/Lambda(z)
-# # kappa(z): Coupling between the two modes
-# # beta(z): Propagation constant of the waveguide
-# # Lambda(z): Spatial frequency of the corrugation
-
-# # Optimization with respect to costfunction with constraints:
-# # - smooth spatial frequency of the corrugation: Lambda(z) should be smooth --> minimize the squared derivative of Lambda(z)
-# # - output should match desired output: 
-
 
 main()
 
