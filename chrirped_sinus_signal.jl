@@ -14,17 +14,22 @@ function linear_chirp_sinusoid(f0, k, t)
 end
 
 # Parameters
-f0 = 5.0  # initial frequency in Hz
-k = 2.0   # chirp rate in Hz/s
+f0 = 0.001  # initial frequency in Hz
+k = 0.1   # chirp rate in Hz/s
 L = 10.0  # length of the range
-n = 100   # number of sample points
+n = 1000   # number of sample points
 
 # Create a time vector from 1 to L with n sample points
-t = range(1, stop=L, length=n)
+L = 10.0
+t = range(0, stop=L, length=n)
 
 # Generate the chirped sinusoidal signal
 chirped_signal = linear_chirp_sinusoid(f0, k, t)
 
 # Plot the chirped sinusoidal signal
 using Plots
-plot(t, chirped_signal, xlabel="Time (s)", ylabel="Amplitude", title="Sinusoidal Signal with Linear Chirp")
+plt = plot(t, pi./chirped_signal, xlabel="Time (s)", ylabel="Amplitude", title="Sinusoidal Signal with Linear Chirp")
+display(plt)
+println(chirped_signal)
+println("--------------------------------------------------------------------------------------------------------------------------------------------------")
+println(collect(t))
