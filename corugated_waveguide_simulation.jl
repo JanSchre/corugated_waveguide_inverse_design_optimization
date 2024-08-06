@@ -40,8 +40,8 @@ z_values = LinRange(0, L, number_of_gridpoints_in_z)  # Create a linear range of
 # delta_z(z) = z
 
 # Function to compute κ(z) and δ(z) - linear interpolation
-κ = linear_interpolation([0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10], [2.2, 2.4, 2.5, 3, 3.5, 5.3, 6.1]) 
-Λ = linear_interpolation([0.0, 3.0, 5.0, 10.0], [0, 1.5, 2, 3])
+κ = linear_interpolation([0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10], [0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5]) 
+Λ = linear_interpolation([0.0, 3.0, 5.0, 10.0], [0.0, 3.0, 5.0, 10.0])
 # Frunction to compute β(z) and Λ(z) - Quadratic interpolation
 # κ = QuadraticInterpolation([0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10], [2.2, 2.4, 2.5, 3, 3.5, 5.3, 6.1], extrapolate=true) 
 # Λ = QuadraticInterpolation([0.0, 3.0, 5.0, 10.0], [0, -0.5, -3, 3], extrapolate=true)
@@ -152,7 +152,7 @@ function plot_kappa_z(L)
     # κz = kappa_z.(z)
     # κz = xκ
     κz = κ.(z)
-    plt = plot(z, κz, label="κ(z)", title="Plot of κ(z) from 0 to L=$L", xlabel="z", ylabel="κ(z)", legend=:top)
+    plt = plot(z, κz, label="κ(z)", title="Plot of κ(z) from 0 to L=$L", xlabel="z", ylabel="κ(z)", legend=:top, ylim=(0, 5))
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_kappa_z_$timestamp.png")
     display(plt)
 end
@@ -302,7 +302,7 @@ end
 function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L) # B is the transmitted mode A the reflected mode
     r, A, B = get_r_of_mode_a(δ, L)
     # plot(kappa_z(sol.t), label="κ(z)", xlabel="z", ylabel="κ")
-    plot(xκ, label="κ(z)", xlabel="z", ylabel="κ")
+    # plot(xκ, label="κ(z)", xlabel="z", ylabel="κ")
 
     #Amplitude
     println("size of sol.t inside plot_heatmap",size(sol.t))

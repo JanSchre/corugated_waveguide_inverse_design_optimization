@@ -3,7 +3,7 @@ using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/eliminating_phase_jumps_test/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Bragg_mirror_reflection_optim/"
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
@@ -573,8 +573,8 @@ end
 
 # The optimization variable(s)
 # Initial guess for corrugation profile
-# xκ = 0.5*ones(npts)
-xκ = zeros(npts)
+xκ = 0.5*ones(npts)
+# xκ = zeros(npts)
 xΔ = zeros(npts) 
 npts_half = Int(npts*0.5)
 # xΔ[1:npts_half-5] .= 1.0
