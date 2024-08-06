@@ -226,7 +226,7 @@ function plot_phase_reflectivity_over_delta(L)
 
     r, A, B = get_r_of_mode_a(δ, L)
     phase_r = angle.(r) # (1001, 2, number_of_gridpoints_in_z + 1)
-    plt = plot(δ₀, phase_r[:,1,2], label="Φ_R(δ)", title="Phase of mode A at z=0 (reflection)", xlabel="δ₀", ylabel="Phase Φ from R", legend=:top) # phase_r[:,2,1] is the phase of mode B at z=0
+    plt = plot(δ₀, phase_r[:,1,2], label="Φ_R(δ)", title="Phase of mode A at z=0 (reflection)", xlabel="δ₀", ylabel="Phase Φ from R", legend=:top) # phase_r[:,1,1] is the phase of mode A at z=2
     plot!(δ₀, unwrap(phase_r[:,1,2]), label="unwrapped Φ_R(δ)")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_phase_reflectivity_over_delta_$timestamp.png")
     display(plt)
@@ -359,6 +359,9 @@ function main()
         plot_amplitude_after_transmission(L)
         plot_input_vs_output_in_time_domain(L)
         plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L)
+
+        println("Phase of mode B at z=0 (transmission):")
+        println(angle.(B[:,1]))
 
     end
 end
