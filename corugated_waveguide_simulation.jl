@@ -362,6 +362,9 @@ function main()
 
         println("Phase of mode B at z=0 (transmission):")
         println(angle.(B[:,1]))
+        println("-----------------------------------------------------------------------------------------------------------------")
+        println("Amplitude of mode B at z=0 (transmission):")
+        println(angle.(B[:,1]))
 
     end
 end
