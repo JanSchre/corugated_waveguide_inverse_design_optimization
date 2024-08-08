@@ -288,8 +288,8 @@ function objective_reflection(u, p)
     #Define weights for the cost functions
     w_kappa = 1
     w_amp_diff = 1
-    w_phase_diff = 0.05
-    w_smooth = 100 #8 #10 #0.25
+    w_phase_diff = 0.1
+    w_smooth = 10 #8 #10 #0.25
 
     sampled_x = collect(-3:0.05:3)  #tilted_x[sample_indices]
     sampled_y = unwrap(angle.(r)) #tilted_y[sample_indices]
@@ -425,8 +425,8 @@ function objective_transmission(u, p)
     #Define weights for the cost functions
     w_kappa = 1
     w_amp_diff = 1
-    w_phase_diff = 0.05
-    w_smooth = 100 #8 #10 #0.25
+    w_phase_diff = 0.1
+    w_smooth = 10 #8 #10 #0.25
 
     sampled_x = collect(-3:0.05:3)  #tilted_x[sample_indices]
     sampled_y = unwrap(angle.(t)) #tilted_y[sample_indices]
