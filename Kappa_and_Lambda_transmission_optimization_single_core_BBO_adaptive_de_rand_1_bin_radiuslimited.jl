@@ -3,7 +3,7 @@ using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Bragg_mirror_reflection_optim_first_run_2000s_Laptop/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Bragg_mirror_reflection_optim_second_run_2000s_Laptop/"
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
@@ -225,7 +225,7 @@ end
 function curvature_smoothness(x::Vector)
     first_derivative = diff(x)  # First discrete derivative
     second_derivative = diff(first_derivative)  # Second discrete derivative by applying diff again
-    return mean(abs.(second_derivative))  # Return the mean absolute second derivative
+    return mean((second_derivative).^2)  # Return the mean absolute second derivative
 end
 
 function variation_coefficient(x::Vector)
