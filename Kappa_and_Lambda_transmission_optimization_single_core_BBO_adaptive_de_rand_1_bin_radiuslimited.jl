@@ -3,7 +3,7 @@ using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Bragg_mirror_reflection_optim_second_run_2000s_Laptop/"
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Debugging_SingularException/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
@@ -725,10 +725,10 @@ lb[length(xκ)+1:end] .= -3
 ub[length(xκ)+1:end] .= 3
 
 # Sovle optimization problem
-println("Solving optimization problem on REFLECTION")
-prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
-# println("Solving optimization problem on TRANSMISSION")
-# prob_optim = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
+# println("Solving optimization problem on REFLECTION")
+# prob_optim = OptimizationProblem(objective_reflection, x0, p, lb=lb, ub=ub)
+println("Solving optimization problem on TRANSMISSION")
+prob_optim = OptimizationProblem(objective_transmission, x0, p, lb=lb, ub=ub)
 sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
 
 
