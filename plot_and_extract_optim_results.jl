@@ -128,6 +128,10 @@ display(p)
 
 
 
+## --------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+
 using CSV, DataFrames, Plots
 
 
@@ -154,8 +158,11 @@ npts = 20
 # z_values = range(0, stop=L, length=length(csv_file_path_optimized_corrugation_parameters))
 
 # Create the plot
-plt = plot(LinRange(0, L, npts), optimized_coupling_coefficient, label="optimized_coupling_coefficient", xlabel="z", ylabel="Values", title="Plot preloaded seed of κ and Δ", marker=:circle)
-plot!(LinRange(0, L, npts), optimized_detuning, label="optimized_detuning", marker=:circle)
+plt = plot(LinRange(0, L, npts), optimized_coupling_coefficient, label="optimized_coupling_coefficient", xlabel="z", ylabel="Values", title="Plot preloaded seed of κ and Δ", linestyle=:dot, marker=:circle)
+plot!(LinRange(0, L, npts), optimized_detuning, label="optimized_detuning", linestyle=:dot, marker=:circle)
+display(plt)
+# Intersting plot of κ over Δ that shoes the location of bandgaps (areas of great reflectivity) in the corrugation. Does not show cavity effects though!
+plt = plot(optimized_detuning, optimized_coupling_coefficient, xlabel="Δ(z)", ylabel="κ(z)", title="κ(z) over Δ(z)", linestyle=:dot, marker=:circle)
 display(plt)
 
 # Print the arrays

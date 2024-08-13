@@ -739,7 +739,6 @@ if load_optimization_parameters
     xκ, xΔ = extract_Δ_and_κ(csv_file_path_optimized_corrugation_parameters)
     println("Loaded optimized coupling coefficient and detuning from path:")
     println(csv_file_path_optimized_corrugation_parameters)
-    # Create the plot
     plt = plot(LinRange(0,L,npts), xκ, label="optimized_coupling_coefficient", xlabel="z", ylabel="Values", title="Plot preloaded seed of κ and Δ", seriestype=:scatter, linestyle=:dot, marker=:circle)
     plot!(LinRange(0,L,npts), xΔ, label="optimized_detuning", seriestype=:scatter, linestyle=:dot, marker=:circle)
     display(plt)
