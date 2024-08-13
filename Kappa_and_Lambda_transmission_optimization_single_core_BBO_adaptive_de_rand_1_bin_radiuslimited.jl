@@ -40,6 +40,8 @@ global objective_function_values_smoothness_condition = []
 # Define global arrays for amplitude and phase values for reflection and transmission for extraction
 global reflection_amplitude_and_phase_array = [[], []]
 global transmission_amplitude_and_phase_array = [[], []]
+global reflection_amplitude_and_phase_array = [[], []]
+global optimized_parameters_array = [[], []]
 
 
 # Inintial conditions
@@ -493,6 +495,8 @@ function objective_reflection(u, p)
         # save amplitude and phase values for reflection
         reflection_amplitude_and_phase_array[1] = abs2.(t)
         reflection_amplitude_and_phase_array[2] = unwrap(angle.(t))
+        optimized_parameters_array[1] = κ_intermediate
+        optimized_parameters_array[2] = Δ_intermediate
 
         # Combine the plots into one figure with a 3x1 layout
         intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(4, 2),  size=(2000, 2000)) #2000
@@ -630,6 +634,8 @@ function objective_transmission(u, p)
         # save amplitude and phase values for transmission
         transmission_amplitude_and_phase_array[1] = abs2.(t)
         transmission_amplitude_and_phase_array[2] = unwrap(angle.(t))
+        optimized_parameters_array[1] = κ_intermediate
+        optimized_parameters_array[2] = Δ_intermediate
 
         # Combine the plots into one figure with a 3x1 layout
         intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(4, 2),  size=(2000, 2000)) #2000
@@ -789,6 +795,8 @@ transmission_amplitude_and_phase_array[1] = abs2.(eval_transmission(sol_optim.u,
 transmission_amplitude_and_phase_array[2] = unwrap(angle.(eval_transmission(sol_optim.u, p)[1]))
 reflection_amplitude_and_phase_array[1] = abs2.(eval_reflection(sol_optim.u, p)[1])
 reflection_amplitude_and_phase_array[2] = unwrap(angle.(eval_reflection(sol_optim.u, p)[1]))
+optimized_parameters_array[1] = κ(0:0.005:L)
+optimized_parameters_array[2] = Δ(0:0.005:L)
 
 # Create a DataFrames from the arrays
 df1 = DataFrame(
@@ -802,12 +810,18 @@ df2 = DataFrame(
     objective_function_values_diff_to_phase_target = objective_function_values_diff_to_phase_target,
     objective_function_values_smoothness_condition = objective_function_values_smoothness_condition,
 )
+df3 = DataFrame(
+    optimized_coupling_coefficient = optimized_parameters_array[1],
+    optimized_detuning = optimized_parameters_array[2]
+)
 
 # Define the file path
 file_path_amp_and_phase_results = joinpath(plots_folder_path, "results_reflection_and_transmission_amplitude_and_phase.csv")
 file_path_objective_function_values = joinpath(plots_folder_path, "results_objective_function_values.csv")
+file_path_optimized_parameters = joinpath(plots_folder_path, "results_optimized_parameters.csv")
 CSV.write(file_path_amp_and_phase_results, df1)
 CSV.write(file_path_objective_function_values, df2)
+CSV.write(file_path_optimized_parameters, df3)
 
 # Save the script and the last values of the arrays to a .txt file
 # Step 1: Read the entire script file
