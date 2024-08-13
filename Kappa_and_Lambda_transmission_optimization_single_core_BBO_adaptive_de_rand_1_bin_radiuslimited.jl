@@ -3,7 +3,7 @@ using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/130824_transmission_quadratic_phase_perfect_transmission/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/130824_V2_transmission_quadratic_phase_perfect_transmission/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24

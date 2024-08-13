@@ -128,6 +128,9 @@ display(p)
 
 
 
+using CSV, DataFrames, Plots
+
+
 function extract_Δ_and_κ(path::String)
     # Read the CSV file into a DataFrame
     df = CSV.read(path, DataFrame)
@@ -143,15 +146,16 @@ end
 csv_file_path_optimized_corrugation_parameters = raw"D:\Documents\CFEL\Masterthesis\Local Code\Plots\optimization intermediat steps\130824_transmission_quadratic_phase_perfect_transmission\results_optimized_parameters.csv"
 
 # Call the function to get the data
-optimized_coupling_coefficient, optimized_detuning = extract_Δ_and_κ(csv_file_path)
+optimized_coupling_coefficient, optimized_detuning = extract_Δ_and_κ(csv_file_path_optimized_corrugation_parameters)
 
 # Define the range of z values
 L = 20.0
-z_values = range(0, stop=L, length=length(csv_file_path_optimized_corrugation_parameters))
+npts = 20
+# z_values = range(0, stop=L, length=length(csv_file_path_optimized_corrugation_parameters))
 
 # Create the plot
-plt = plot(z_values, optimized_coupling_coefficient, label="optimized_coupling_coefficient", xlabel="z", ylabel="Values", title="Plot preloaded seed of κ and Δ", seriestype=:scatter, marker=:circle)
-plot!(z_values, optimized_detuning, label="optimized_detuning", seriestype=:scatter, marker=:circle)
+plt = plot(LinRange(0, L, npts), optimized_coupling_coefficient, label="optimized_coupling_coefficient", xlabel="z", ylabel="Values", title="Plot preloaded seed of κ and Δ", marker=:circle)
+plot!(LinRange(0, L, npts), optimized_detuning, label="optimized_detuning", marker=:circle)
 display(plt)
 
 # Print the arrays
