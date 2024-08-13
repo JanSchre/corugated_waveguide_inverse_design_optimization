@@ -3,7 +3,7 @@ using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/Debugging_SingularException/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/test_130824/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
@@ -23,7 +23,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 2000 # seconds
+const max_time_optim = 120 # seconds
 # Define the number of points in the optimization grid
 const npts = 20
 
@@ -775,15 +775,15 @@ display(h)
 
 # Plot actual points we are optimizing on into the results to avoid interpolation errors
 # Plotting κ - Coupling coefficient as function of the position  
-h = plot(0:0.005:L, κ(0:0.005:L), xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized coupling coefficient κ(z)")
+h = plot(0:0.05:L, κ(0:0.05:L), xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized coupling coefficient κ(z)")
 display(h)
 
 # Plotting Δ 
-h = plot(0:0.005:L, Δ(0:0.005:L), xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, label="Optimized Δ(z)")
+h = plot(0:0.05:L, Δ(0:0.05:L), xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, label="Optimized Δ(z)")
 display(h)
 
 # Plotting heatmap over z and δ for phase and amplitude of mode A and B (reflection and transmission)
-# params = κ(0:0.005:L), Δ(0:0.005:L), δ₀
+# params = κ(0:0.05:L), Δ(0:0.05:L), δ₀
 # z = collect(LinRange(0, L, 121))
 const δ₀_heatmap = collect(LinRange(-3,3,1000))
 params = (κ, Δ, δ₀_heatmap)
@@ -795,8 +795,8 @@ transmission_amplitude_and_phase_array[1] = abs2.(eval_transmission(sol_optim.u,
 transmission_amplitude_and_phase_array[2] = unwrap(angle.(eval_transmission(sol_optim.u, p)[1]))
 reflection_amplitude_and_phase_array[1] = abs2.(eval_reflection(sol_optim.u, p)[1])
 reflection_amplitude_and_phase_array[2] = unwrap(angle.(eval_reflection(sol_optim.u, p)[1]))
-optimized_parameters_array[1] = κ(0:0.005:L)
-optimized_parameters_array[2] = Δ(0:0.005:L)
+optimized_parameters_array[1] = κ(0:0.05:L)
+optimized_parameters_array[2] = Δ(0:0.05:L)
 
 # Create a DataFrames from the arrays
 df1 = DataFrame(

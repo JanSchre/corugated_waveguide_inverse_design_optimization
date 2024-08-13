@@ -125,3 +125,31 @@ display(combined_plots)
 
 # Display the plot
 display(p)
+
+
+
+
+using CSV, DataFrames, Plots
+
+# Define the path to the CSV file
+csv_file_path = raw"D:\Documents\CFEL\Masterthesis\Local Code\Plots\optimization intermediat steps\test_130824\results_optimized_parameters.csv"
+
+# Read the CSV file into a DataFrame
+df = CSV.read(csv_file_path, DataFrame)
+
+# Extract the two columns (assuming the columns are named 'Column1' and 'Column2')
+optimized_coupling_coefficient = df.optimized_coupling_coefficient
+optimized_detuning = df.optimized_detuning
+
+# Define the range of z values
+L = 20.0
+z_values = range(0, stop=L, length=length(optimized_coupling_coefficient))
+
+# Create the plot
+plt = plot(z_values, optimized_coupling_coefficient, label="optimized_coupling_coefficient", xlabel="z", ylabel="Values", title="Plot of κ and Δ over z", seriestype=:scatter, marker=:circle)
+plot!(z_values, optimized_detuning, label="optimized_detuning", seriestype=:scatter, marker=:circle)
+
+# Display the plot
+display(plt)
+println("optimized_coupling_coefficient:", optimized_coupling_coefficient)
+println("optimized_detuning:", optimized_detuning)
