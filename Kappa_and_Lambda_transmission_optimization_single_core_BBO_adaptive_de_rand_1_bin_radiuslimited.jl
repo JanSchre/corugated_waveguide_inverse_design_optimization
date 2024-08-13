@@ -513,6 +513,14 @@ function objective_reflection(u, p)
         optimized_parameters_array[1] = κ_intermediate
         optimized_parameters_array[2] = Δ_intermediate
 
+        df1 = DataFrame(
+            optimized_coupling_coefficient = optimized_parameters_array[1],
+            optimized_detuning = optimized_parameters_array[2]
+        )
+
+        file_path_optimized_parameters = joinpath(plots_folder_path, "results_optimized_parameters.csv")
+        CSV.write(file_path_optimized_parameters, df1)
+
         # Combine the plots into one figure with a 3x1 layout
         intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(4, 2),  size=(2000, 2000)) #2000
         savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
@@ -651,6 +659,14 @@ function objective_transmission(u, p)
         transmission_amplitude_and_phase_array[2] = unwrap(angle.(t))
         optimized_parameters_array[1] = κ_intermediate
         optimized_parameters_array[2] = Δ_intermediate
+
+        df1 = DataFrame(
+            optimized_coupling_coefficient = optimized_parameters_array[1],
+            optimized_detuning = optimized_parameters_array[2]
+        )
+
+        file_path_optimized_parameters = joinpath(plots_folder_path, "results_optimized_parameters.csv")
+        CSV.write(file_path_optimized_parameters, df1)
 
         # Combine the plots into one figure with a 3x1 layout
         intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(4, 2),  size=(2000, 2000)) #2000
