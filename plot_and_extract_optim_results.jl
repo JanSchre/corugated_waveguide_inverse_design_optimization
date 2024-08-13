@@ -128,28 +128,32 @@ display(p)
 
 
 
-
-using CSV, DataFrames, Plots
+function extract_Δ_and_κ(path::String)
+    # Read the CSV file into a DataFrame
+    df = CSV.read(path, DataFrame)
+    
+    # Extract the two columns
+    optimized_coupling_coefficient = df.optimized_coupling_coefficient
+    optimized_detuning = df.optimized_detuning
+    
+    return optimized_coupling_coefficient, optimized_detuning
+end
 
 # Define the path to the CSV file
-csv_file_path = raw"D:\Documents\CFEL\Masterthesis\Local Code\Plots\optimization intermediat steps\test_130824\results_optimized_parameters.csv"
+csv_file_path_optimized_corrugation_parameters = raw"D:\Documents\CFEL\Masterthesis\Local Code\Plots\optimization intermediat steps\130824_transmission_quadratic_phase_perfect_transmission\results_optimized_parameters.csv"
 
-# Read the CSV file into a DataFrame
-df = CSV.read(csv_file_path, DataFrame)
-
-# Extract the two columns (assuming the columns are named 'Column1' and 'Column2')
-optimized_coupling_coefficient = df.optimized_coupling_coefficient
-optimized_detuning = df.optimized_detuning
+# Call the function to get the data
+optimized_coupling_coefficient, optimized_detuning = extract_Δ_and_κ(csv_file_path)
 
 # Define the range of z values
 L = 20.0
-z_values = range(0, stop=L, length=length(optimized_coupling_coefficient))
+z_values = range(0, stop=L, length=length(csv_file_path_optimized_corrugation_parameters))
 
 # Create the plot
-plt = plot(z_values, optimized_coupling_coefficient, label="optimized_coupling_coefficient", xlabel="z", ylabel="Values", title="Plot of κ and Δ over z", seriestype=:scatter, marker=:circle)
+plt = plot(z_values, optimized_coupling_coefficient, label="optimized_coupling_coefficient", xlabel="z", ylabel="Values", title="Plot preloaded seed of κ and Δ", seriestype=:scatter, marker=:circle)
 plot!(z_values, optimized_detuning, label="optimized_detuning", seriestype=:scatter, marker=:circle)
-
-# Display the plot
 display(plt)
+
+# Print the arrays
 println("optimized_coupling_coefficient:", optimized_coupling_coefficient)
 println("optimized_detuning:", optimized_detuning)

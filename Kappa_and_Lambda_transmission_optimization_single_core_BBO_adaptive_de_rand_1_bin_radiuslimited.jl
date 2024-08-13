@@ -3,7 +3,7 @@ using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/test_130824/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/130824_transmission_quadratic_phase_perfect_transmission/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
@@ -23,9 +23,13 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 120 # seconds
+const max_time_optim = 4000 # seconds
 # Define the number of points in the optimization grid
 const npts = 20
+# Load the optimization parameters
+load_optimization_parameters = true
+csv_file_path_optimized_corrugation_parameters = raw"D:\Documents\CFEL\Masterthesis\Local Code\Plots\optimization intermediat steps\130824_transmission_quadratic_phase_perfect_transmission\results_optimized_parameters.csv"
+ 
 
 # Range of detunings to covers
 const δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
@@ -144,6 +148,17 @@ function max_consecutive_difference(arr::AbstractVector)
 
     # Find and return the maximum difference
     return maximum(abs.(differences))
+end
+
+function extract_Δ_and_κ(path::String)
+    # Read the CSV file into a DataFrame
+    df = CSV.read(path, DataFrame)
+    
+    # Extract the two columns
+    optimized_coupling_coefficient = df.optimized_coupling_coefficient
+    optimized_detuning = df.optimized_detuning
+    
+    return optimized_coupling_coefficient, optimized_detuning
 end
 
 function eval_reflection(u, p)
@@ -490,7 +505,7 @@ function objective_reflection(u, p)
         # plot!(collect(-3:0.05:3), unwrapped_phase_reflection, label="Built in Julia Unwrap")
 
         # print parabola fit params 
-        println("Fitted parameters: a=$(fitted_params[1]), b=$(fitted_params[2]), c=$(fitted_params[3]), theta=$(fitted_params[4])")
+        # println("Fitted parameters: a=$(fitted_params[1]), b=$(fitted_params[2]), c=$(fitted_params[3]), theta=$(fitted_params[4])")
 
         # save amplitude and phase values for reflection
         reflection_amplitude_and_phase_array[1] = abs2.(t)
@@ -504,9 +519,9 @@ function objective_reflection(u, p)
         display(intermediate_plot_combined)
 
         # Print current cost function values
-        println("objective_function_value_diff_to_amplitude_target: ", objective_function_value_diff_to_amplitude_target, "w_amp_diff: ", w_amp_diff)
-        println("objective_function_value_diff_to_phase_target: ", objective_function_value_diff_to_phase_target, "w_phase_diff: ", w_phase_diff)
-        println("objective_function_value_smoothness_condition: ", objective_function_value_smoothness_condition, "w_smooth: ", w_smooth)
+        println("objective_function_value_diff_to_amplitude_target: ", objective_function_value_diff_to_amplitude_target, " w_amp_diff: ", w_amp_diff, " total: ", w_amp_diff*objective_function_value_diff_to_amplitude_target)
+        println("objective_function_value_diff_to_phase_target: ", objective_function_value_diff_to_phase_target, " w_phase_diff: ", w_phase_diff, " total: ", w_phase_diff*objective_function_value_diff_to_phase_target)
+        println("objective_function_value_smoothness_condition: ", objective_function_value_smoothness_condition, " w_smooth: ", w_smooth, " total: ", w_smooth*objective_function_value_smoothness_condition)
     end
 
 
@@ -629,7 +644,7 @@ function objective_transmission(u, p)
         # plot!(collect(-3:0.05:3), unwrapped_phase_transmission, label="Built in Julia Unwrap")
 
         # print parabola fit params 
-        println("Fitted parameters: a=$(fitted_params[1]), b=$(fitted_params[2]), c=$(fitted_params[3]), theta=$(fitted_params[4])")
+        # println("Fitted parameters: a=$(fitted_params[1]), b=$(fitted_params[2]), c=$(fitted_params[3]), theta=$(fitted_params[4])")
 
         # save amplitude and phase values for transmission
         transmission_amplitude_and_phase_array[1] = abs2.(t)
@@ -643,9 +658,9 @@ function objective_transmission(u, p)
         display(intermediate_plot_combined)
 
         # Print current cost function values
-        println("objective_function_value_diff_to_amplitude_target: ", objective_function_value_diff_to_amplitude_target, "w_amp_diff: ", w_amp_diff)
-        println("objective_function_value_diff_to_phase_target: ", objective_function_value_diff_to_phase_target, "w_phase_diff: ", w_phase_diff)
-        println("objective_function_value_smoothness_condition: ", objective_function_value_smoothness_condition, "w_smooth: ", w_smooth)
+        println("objective_function_value_diff_to_amplitude_target: ", objective_function_value_diff_to_amplitude_target, " w_amp_diff: ", w_amp_diff, " total: ", w_amp_diff*objective_function_value_diff_to_amplitude_target)
+        println("objective_function_value_diff_to_phase_target: ", objective_function_value_diff_to_phase_target, " w_phase_diff: ", w_phase_diff, " total: ", w_phase_diff*objective_function_value_diff_to_phase_target)
+        println("objective_function_value_smoothness_condition: ", objective_function_value_smoothness_condition, " w_smooth: ", w_smooth, " total: ", w_smooth*objective_function_value_smoothness_condition)
     end
 
 
@@ -702,19 +717,40 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is th
     display(plt)
 end
 
+# Initial guess for corrugation profile for κ and Δ 
+if load_optimization_parameters
+    # Call the function to get the data
+    xκ, xΔ = extract_Δ_and_κ(csv_file_path_optimized_corrugation_parameters)
+    println("Loaded optimized coupling coefficient and detuning from path:")
+    println(csv_file_path_optimized_corrugation_parameters)
+    # Create the plot
+    plt = plot(LinRange(0,L,npts), xκ, label="optimized_coupling_coefficient", xlabel="z", ylabel="Values", title="Plot preloaded seed of κ and Δ", seriestype=:scatter, linestyle=:dot, marker=:circle)
+    plot!(LinRange(0,L,npts), xΔ, label="optimized_detuning", seriestype=:scatter, linestyle=:dot, marker=:circle)
+    display(plt)
+    x0 = vcat(xκ, xΔ)
 
-# The optimization variable(s)
-# Initial guess for corrugation profile
-xκ = 0.5*ones(npts)
-# xκ = zeros(npts)
-xΔ = zeros(npts) 
-npts_half = Int(npts*0.5)
-# xΔ[1:npts_half-5] .= 1.0
-# xΔ[npts_half-5+1:npts_half+1+5-1] .= 1.0
-# xΔ[npts_half+1+5:end] .= -1.0
-# xΔ[1:npts_half] .= 1.0
-# xΔ[npts_half+1:end] .= -1.0
-x0 = vcat(xκ, xΔ)
+    optimized_coupling_coefficient = xκ
+    optimized_detuning = xΔ
+    
+else
+    # The optimization variable(s)
+    # Initial guess for corrugation profile
+    xκ = 0.5 * ones(npts)
+    # xκ = zeros(npts)
+    xΔ = zeros(npts)
+    npts_half = Int(npts * 0.5)
+    # xΔ[1:npts_half-5] .= 1.0
+    # xΔ[npts_half-5+1:npts_half+1+5-1] .= 1.0
+    # xΔ[npts_half+1+5:end] .= -1.0
+    # xΔ[1:npts_half] .= 1.0
+    # xΔ[npts_half+1:end] .= -1.0
+    x0 = vcat(xκ, xΔ)
+    
+    optimized_coupling_coefficient = xκ
+    optimized_detuning = xΔ
+end
+
+
 
 # Problem parameters (i.e. constant, the algo does not touch these values)
 p = δ₀
@@ -795,8 +831,8 @@ transmission_amplitude_and_phase_array[1] = abs2.(eval_transmission(sol_optim.u,
 transmission_amplitude_and_phase_array[2] = unwrap(angle.(eval_transmission(sol_optim.u, p)[1]))
 reflection_amplitude_and_phase_array[1] = abs2.(eval_reflection(sol_optim.u, p)[1])
 reflection_amplitude_and_phase_array[2] = unwrap(angle.(eval_reflection(sol_optim.u, p)[1]))
-optimized_parameters_array[1] = κ(0:0.05:L)
-optimized_parameters_array[2] = Δ(0:0.05:L)
+optimized_parameters_array[1] = sol_optim.u[1:npts]
+optimized_parameters_array[2] = sol_optim.u[npts+1:end]
 
 # Create a DataFrames from the arrays
 df1 = DataFrame(
