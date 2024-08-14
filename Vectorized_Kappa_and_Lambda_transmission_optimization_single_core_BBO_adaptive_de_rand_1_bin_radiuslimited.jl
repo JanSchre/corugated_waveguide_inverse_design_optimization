@@ -200,7 +200,6 @@ function eval_transmission(u, p) # u = vec_0
     yΔ_coords = u[3*npts+1:end]
 
 
-    
     # Defining interpolation functions for κ and Λ
     κ = interpolate((sort(u[1:npts]),), u[npts+1:2*npts], Gridded(Linear()))
     # Δ = scale(interpolate(u[2*npts+1:3*npts], BSpline(Linear())), u[3*npts+1:end])
@@ -691,14 +690,14 @@ p = δ₀
 
 # Coupling definition: look it up. between 0 and inf
 # Define bounds
-lb = Array{Float64}(undef, 1, length(xκ) + length(xΔ))
-ub = Array{Float64}(undef, 1, length(xκ) + length(xΔ))
+lb = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
+ub = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
 # Bounds for xκ
-lb[1:length(xκ)] .= 0.0
-ub[1:length(xκ)] .= 2.0
+lb[1:npts] .= 0.0
+ub[1:npts] .= 2.0
 # Bounds for xΔ
-lb[length(xκ)+1:end] .= -3
-ub[length(xκ)+1:end] .= 3
+lb[2*npts+1:3*npts] .= -3
+ub[2*npts+1:3*npts] .= 3
 
 # Sovle optimization problem
 # println("Solving optimization problem on REFLECTION")
