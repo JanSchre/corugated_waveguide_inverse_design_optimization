@@ -3,7 +3,7 @@ using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/130824_V2_transmission_quadratic_phase_perfect_transmission/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/130824_test/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
@@ -23,11 +23,11 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 4000 # seconds
+const max_time_optim = 20 # seconds
 # Define the number of points in the optimization grid
 const npts = 20
 # Load the optimization parameters
-load_optimization_parameters = true
+load_optimization_parameters = false
 csv_file_path_optimized_corrugation_parameters = raw"D:\Documents\CFEL\Masterthesis\Local Code\Plots\optimization intermediat steps\130824_transmission_quadratic_phase_perfect_transmission\results_optimized_parameters.csv"
  
 
@@ -529,7 +529,7 @@ function objective_reflection(u, p)
         df1 = DataFrame(
             optimized_coupling_coefficient_x = optimized_parameters_array[1][1],
             optimized_coupling_coefficient_y = optimized_parameters_array[1][2],
-            optimized_detuning_x = optimized_parameters_array[2][1]
+            optimized_detuning_x = optimized_parameters_array[2][1],
             optimized_detuning_y = optimized_parameters_array[2][2]
         )
 
@@ -1022,3 +1022,62 @@ points = [(0.0, 0.0), (0.25, 0.0625), (0.5, 0.25), (1.0, 1.0), (2.0, 4.0), (3.0,
 plot(points)
 smoothness_cost = curvature_smoothness(points)
 println("Smoothness cost: ", smoothness_cost)
+
+
+## -------------------------------------------------------------------------------------------------------------------------------- 
+# Define the range and number of sample points
+# equidistant_range = range(1, 20, length=20)
+
+# Apply a non-linear transformation to make it non-equidistant
+# x_range = exp.(equidistant_range)
+x_range = [1.0, 4.0, 9.0, 16.0, 25.0, 36.0, 49.0, 64.0, 81.0, 100.0, 121.0, 144.0, 169.0, 196.0, 225.0, 256.0, 289.0, 324.0, 361.0, 400.0]
+# x_range = range(1, 20, length=20)
+# Calculate the corresponding y values for the function x^2
+# y_values = x_range .^ 4 .* 70000.5 .* randn(length(x_range)) .+ 10000 .* randn(length(x_range))
+# y_values = x_range .^ 9
+y_values = x_range .^ 7
+println(361^7)
+
+# Combine x and y values into a single vector
+points = vcat(x_range, y_values)
+
+# Print the points
+println(points)
+println()
+# Plot the points
+plt = plot(points[1:npts], points[npts+1:end], label="points[1:npts], points[npts+1:end]", marker=:circle)
+plot!(LinRange(1,L,npts), points[npts+1:end], label="LinRange(1,L,npts), points[npts+1:end]", marker=:circle)
+display(plt)
+
+println("Smoothness cost mean((second_derivative[npts+1:end]).^2): ", curvature_smoothness(points[npts+1:end]))
+
+println("approx area under second derivative by trapezoidal_rule: ", trapezoidal_rule(points[1:npts], points[npts+1:end]))
+
+
+
+# npts = 20 
+# a = zeros(2*npts)
+# a[1:npts] = vec_κ[1:npts]
+# a[npts+1:end] = [0.0011865529392002753, 0.12827853321088487, 0.6371800684267647, 1.0420727877409188, 0.9624448856850145, 0.9598093777939408, 1.1844092002497038, 1.139555759114193, 1.0858990123748946, 1.1122695369508553, 1.5283484199381128, 1.7676576346439918, 1.720457941054694, 1.3414057573278735, 0.8858130889613549, 0.5843926382743072, 0.2928991265975356, 0.10101453141777615, 0.3227546541257597, 1.0014889689843527]
+# a = ones(2*npts)
+# println("a: ", a)
+
+function curvature_smoothness(x::Vector)
+    first_derivative = diff(x, dims=1)  # First discrete derivative
+    # extrapolate linearly to keep the same length - needed? Or can we just ignore the last value?
+    # push!(first_derivative, (1*(first_derivative[end] - first_derivative[end-1]) + first_derivative[end]))
+    second_derivative = diff(first_derivative, dims=1)  # Second discrete derivative by applying diff again
+    return mean((second_derivative).^2)  # Return the mean elementwise squared second derivative over the y coordinates of the second_derivative
+end
+
+function trapezoidal_rule(x::Base.Float64, y::Base.Float64)
+    n = length(x)
+    area = 0.0
+    for i in 1:(n-1)
+        area += 0.5 * (x[i+1] - x[i]) * (y[i+1] + y[i])
+    end
+    return area
+end
+
+# smoothness_cost = curvature_smoothness(a)
+# println("Smoothness cost: ", smoothness_cost)
