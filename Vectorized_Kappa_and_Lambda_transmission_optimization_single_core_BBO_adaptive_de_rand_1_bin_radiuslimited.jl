@@ -219,7 +219,7 @@ function eval_transmission(u, p) # u = vec_0
 
 
     z_intermediate = collect(LinRange(0, L, npts))
-    κ_intermediate = κ(z_intermediate)
+    κ_intermediate = κ(z_intermediate) # out of bounds error  # last checkpoint 14.08.24
     Δ_intermediate = Δ(z_intermediate)
     
     # Create the ODE problem
