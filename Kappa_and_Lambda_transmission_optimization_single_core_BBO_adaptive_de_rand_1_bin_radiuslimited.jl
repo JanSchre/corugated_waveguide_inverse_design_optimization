@@ -898,6 +898,7 @@ open(output_filename, "w") do file
     # Append the last values of the arrays
     write(file, "\n\n# Last values of the arrays\n")
     write(file, "Last value of objective_function_values_diff_to_amplitude_target: $last_value_diff_to_amplitude_target\n")
+    write(file, "Last value of objective_function_values_diff_to_phase_target: $last_value_diff_to_phase_target\n")
     write(file, "Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
 end
 
