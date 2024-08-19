@@ -3,7 +3,7 @@ using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/140824_test/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/190824_first_test_x_y_knots/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
@@ -23,7 +23,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 4000 # seconds
+const max_time_optim = 200 # seconds
 # Define the number of points in the optimization grid
 const npts = 20
 # Load the optimization parameters
@@ -167,28 +167,6 @@ end
 
 
 function eval_reflection(u, p) # u = x0 = vec_0 
-    # δ₀ = p
-    # # Defining interpolation functions for κ and Λ
-    # κ = scale(interpolate(u[1:npts], BSpline(Linear())), u[npts+1:2*npts])
-    # Δ = scale(interpolate(u[2*npts+1:3*npts], BSpline(Linear())), u[3*npts+1:end])
-    
-    # z_intermediate = collect(LinRange(0, L, npts))
-    # κ_intermediate = κ(z_intermediate)
-    # Δ_intermediate = Δ(z_intermediate)
-    # # δ_intermediate = δ₀_intermediate .- Δ_intermediate
-    
-    # # Create the ODE problem
-    # params = (κ, Δ, δ₀)
-    # prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
-
-    # # Only evaluate the solution a 0 and L (we only need the initial and final values)
-    # sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan)
-
-    # # Transmission and reflection coefficients
-    # r = sol_coupled_modes.u[end][:, 1] ./ sol_coupled_modes.u[end][:, 2]
-
-    # # return r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediate, z_intermediate
-    # return r, κ_intermediate, Δ_intermediate
 
     δ₀ = p
     
@@ -707,9 +685,19 @@ else
     # The optimization variable(s)
     # Initial guess for corrugation profile
     # xκ = 0.5 * ones(npts)
-    vec_κ = vcat(LinRange(0,L,npts), 0.5 * ones(npts))
+    # vec_κ = vcat(LinRange(0,L,npts), 0.5 * ones(npts)) # linear initial xκ, and flat yκ
     # xκ = zeros(npts)
-    vec_Δ = vcat(LinRange(0,L,npts), zeros(npts))
+    # vec_Δ = vcat(LinRange(0,L,npts), zeros(npts)) # linear initial xΔ, and 0 y
+
+    # Finding a seed for perfect amplitude and quadratic phase upon transmission
+    # κ = linear_interpolation([0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10], [0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10]) 
+    Λ_initial_interp = linear_interpolation([0.0, 6.0, 10.0, 20.0], 0.40.*[0.0, 6.0, 10.0, 20.0])
+    # linear chrip for Λ and flat for κ with fading
+    κ_initial_interp = linear_interpolation([0.0, 0.2, 0.4, 0.6, 1.0, 2.0, 7.0, 9.0, 14.0, 18.0, 19.0, 19.6, 20.0], 4.2.*[0.01, 0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.3, 0.1, 0.01]) 
+    vec_κ = vcat(LinRange(0,L,npts), [κ_initial_interp(x) for x in LinRange(0,L,npts)]) # linear initial xκ, linear initial yκ
+    # xκ = zeros(npts)
+    vec_Δ = vcat(LinRange(0,L,npts), [Λ_initial_interp(x) for x in LinRange(0,L,npts)]) # linear initial xκ, and lower slope linear yΔ - corrsponds to linear chirp in the corrugation
+
     # npts_half = Int(npts * 0.5)
     # xΔ[1:npts_half-5] .= 1.0
     # xΔ[npts_half-5+1:npts_half+1+5-1] .= 1.0
@@ -727,7 +715,7 @@ end
 # Problem parameters (i.e. constant, the algo does not touch these values)
 p = δ₀
 
-# Coupling definition: look it up. between 0 and inf
+# Coupling definition: between 0 and inf
 # Define bounds
 lb = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
 ub = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
@@ -741,8 +729,8 @@ ub[npts+1:2*npts] .= 3.0
 lb[2*npts+1:3*npts] .= 0.0
 ub[2*npts+1:3*npts] .= 20.0
 # Bounds for yΔ
-lb[3*npts+1:end] .= -3.0
-ub[3*npts+1:end] .= 3.0
+lb[3*npts+1:end] .= -30.0
+ub[3*npts+1:end] .= 30.0
 # Claping the x values for the first and last value in xΔ and xκ to 0 and L
 lb[1] = 0.0
 ub[1] = 0.0
