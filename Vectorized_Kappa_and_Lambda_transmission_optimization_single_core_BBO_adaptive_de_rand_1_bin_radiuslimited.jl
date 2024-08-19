@@ -23,7 +23,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 40 # seconds
+const max_time_optim = 4000 # seconds
 # Define the number of points in the optimization grid
 const npts = 20
 # Load the optimization parameters
@@ -45,7 +45,7 @@ global objective_function_values_smoothness_condition = []
 global reflection_amplitude_and_phase_array = [[], []]
 global transmission_amplitude_and_phase_array = [[], []]
 global reflection_amplitude_and_phase_array = [[], []]
-global optimized_parameters_array = [[], []]
+global optimized_parameters_array = [[], [], [], []]
 
 
 # Inintial conditions
@@ -167,63 +167,57 @@ end
 
 
 function eval_reflection(u, p) # u = x0 = vec_0 
-    δ₀ = p
-    # Defining interpolation functions for κ and Λ
-    κ = scale(interpolate(u[1:npts], BSpline(Linear())), u[npts+1:2*npts])
-    Δ = scale(interpolate(u[2*npts+1:3*npts], BSpline(Linear())), u[3*npts+1:end])
-    
-    z_intermediate = collect(LinRange(0, L, npts))
-    κ_intermediate = κ(z_intermediate)
-    Δ_intermediate = Δ(z_intermediate)
-    # δ_intermediate = δ₀_intermediate .- Δ_intermediate
-    
-    # Create the ODE problem
-    params = (κ, Δ, δ₀)
-    prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
-
-    # Only evaluate the solution a 0 and L (we only need the initial and final values)
-    sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan)
-
-    # Transmission and reflection coefficients
-    r = sol_coupled_modes.u[end][:, 1] ./ sol_coupled_modes.u[end][:, 2]
-
-    # return r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediate, z_intermediate
-    return r, κ_intermediate, Δ_intermediate
-end
-
-function eval_transmission(u, p) # u = vec_0 
-    δ₀ = p
-
-    xκ_coords = u[1:npts]
-    yκ_coords = u[npts+1:2*npts]
-    xΔ_coords = u[2*npts+1:3*npts]
-    yΔ_coords = u[3*npts+1:end]
-
-
-    # Defining interpolation functions for κ and Λ
-    κ = interpolate((sort(u[1:npts]),), u[npts+1:2*npts], Gridded(Linear()))
+    # δ₀ = p
+    # # Defining interpolation functions for κ and Λ
+    # κ = scale(interpolate(u[1:npts], BSpline(Linear())), u[npts+1:2*npts])
     # Δ = scale(interpolate(u[2*npts+1:3*npts], BSpline(Linear())), u[3*npts+1:end])
-    Δ = interpolate((sort(u[2*npts+1:3*npts]),), u[3*npts+1:end], Gridded(Linear()))
-
-    # Plot the results
-    xκ_range = range(minimum(u[1:npts]), stop=maximum(u[1:npts]), length=1000)
-    yκ_interp = [κ(x) for x in xκ_range]
-    xΔ_range = range(minimum(u[2*npts+1:3*npts]), stop=maximum(u[2*npts+1:3*npts]), length=1000)
-    yΔ_interp = [Δ(x) for x in xΔ_range]
-    plot(sort(xκ_coords), yκ_coords, seriestype=:scatter, label="Original Points", xlabel="x", ylabel="y", title="Linear Interpolation")
-    plot!(xκ_range, yκ_interp, label="Interpolated Curve")
-    plot!(sort(xΔ_coords), yΔ_coords, seriestype=:scatter, label="Original Points Delta", xlabel="x", ylabel="y", title="Linear Interpolation Delta")
-    plot!(xΔ_range, yΔ_interp, label="Interpolated Curve Delta")
-
-
-
-
-    z_intermediate = collect(LinRange(0, L, npts))
-    κ_intermediate = κ(z_intermediate) # out of bounds error  # last checkpoint 14.08.24
-    Δ_intermediate = Δ(z_intermediate)
     
+    # z_intermediate = collect(LinRange(0, L, npts))
+    # κ_intermediate = κ(z_intermediate)
+    # Δ_intermediate = Δ(z_intermediate)
+    # # δ_intermediate = δ₀_intermediate .- Δ_intermediate
+    
+    # # Create the ODE problem
+    # params = (κ, Δ, δ₀)
+    # prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
+
+    # # Only evaluate the solution a 0 and L (we only need the initial and final values)
+    # sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan)
+
+    # # Transmission and reflection coefficients
+    # r = sol_coupled_modes.u[end][:, 1] ./ sol_coupled_modes.u[end][:, 2]
+
+    # # return r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediate, z_intermediate
+    # return r, κ_intermediate, Δ_intermediate
+
+    δ₀ = p
+    
+    # Define the x and y values for the knots
+    x_knots_κ = sort(u[1:npts])
+    y_knots_κ = u[npts+1:2*npts]
+    x_knots_Δ = sort(u[2*npts+1:3*npts])
+    y_knots_Δ = u[3*npts+1:end]
+
+    # Create the interpolation objects using Gridded interpolation
+    κ_interp = interpolate((x_knots_κ,), y_knots_κ, Gridded(Linear()))
+    Δ_interp = interpolate((x_knots_Δ,), y_knots_Δ, Gridded(Linear()))
+
+    # Define the range for interpolation
+    x_range = range(1, stop=L, length=npts)
+    # Ensure the range is compatible with the axis of the interpolation object
+    if length(x_range) != length(x_knots_κ) || length(x_range) != length(x_knots_Δ)
+        error("The range is not compatible with the axis of the interpolation object")
+    end
+
+    # Plot the original points and the interpolated curves
+    # plt = plot(x_knots_κ, y_knots_κ, seriestype=:scatter, label="Original Points κ", xlabel="x", ylabel="y", title="Linear Interpolation κ")
+    # plot!(x_knots_κ, y_interp_κ, label="Interpolated Curve κ")
+    # plot!(x_knots_Δ, y_knots_Δ, seriestype=:scatter, label="Original Points Δ", xlabel="x", ylabel="y", title="Linear Interpolation Δ")
+    # plot!(x_knots_Δ, y_interp_Δ, label="Interpolated Curve Δ")
+    # display(plt)
+
     # Create the ODE problem
-    params = (κ, Δ, δ₀)
+    params = (κ_interp, Δ_interp, δ₀)
     prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
 
     # Only evaluate the solution a 0 and L (we only need the initial and final values)
@@ -232,8 +226,47 @@ function eval_transmission(u, p) # u = vec_0
     # Transmission and reflection coefficients
     t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2] # In case of doubt test sol_coupled_modes.u[1][:, 1] ./ sol_coupled_modes.u[end][:, 2] but maybe already correct. Test it! 
 
-    # return r, t, κ_intermediate, Δ_intermediate, δ_intermediate, δ₀_intermediate, z_intermediate
-    return t, κ_intermediate, Δ_intermediate
+    return t, x_knots_κ, y_knots_κ, x_knots_Δ, y_knots_Δ
+end
+
+function eval_transmission(u, p) # u = vec_0 # buggs only when running whole script becaus u has a problem and does not look like vec_0 yet....
+    δ₀ = p
+
+    # Define the x and y values for the knots
+    x_knots_κ = sort(u[1:npts])
+    y_knots_κ = u[npts+1:2*npts]
+    x_knots_Δ = sort(u[2*npts+1:3*npts])
+    y_knots_Δ = u[3*npts+1:end]
+
+    # Create the interpolation objects using Gridded interpolation
+    κ_interp = interpolate((x_knots_κ,), y_knots_κ, Gridded(Linear()))
+    Δ_interp = interpolate((x_knots_Δ,), y_knots_Δ, Gridded(Linear()))
+
+    # Define the range for interpolation
+    x_range = range(1, stop=L, length=npts)
+    # Ensure the range is compatible with the axis of the interpolation object
+    if length(x_range) != length(x_knots_κ) || length(x_range) != length(x_knots_Δ)
+        error("The range is not compatible with the axis of the interpolation object")
+    end
+
+    # Plot the original points and the interpolated curves
+    # plt = plot(x_knots_κ, y_knots_κ, seriestype=:scatter, label="Original Points κ", xlabel="x", ylabel="y", title="Linear Interpolation κ")
+    # plot!(x_knots_κ, y_interp_κ, label="Interpolated Curve κ")
+    # plot!(x_knots_Δ, y_knots_Δ, seriestype=:scatter, label="Original Points Δ", xlabel="x", ylabel="y", title="Linear Interpolation Δ")
+    # plot!(x_knots_Δ, y_interp_Δ, label="Interpolated Curve Δ")
+    # display(plt)
+
+    # Create the ODE problem
+    params = (κ_interp, Δ_interp, δ₀)
+    prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
+
+    # Only evaluate the solution a 0 and L (we only need the initial and final values)
+    sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan)
+
+    # Transmission and reflection coefficients
+    t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2] # In case of doubt test sol_coupled_modes.u[1][:, 1] ./ sol_coupled_modes.u[end][:, 2] but maybe already correct. Test it! 
+
+    return t, x_knots_κ, y_knots_κ, x_knots_Δ, y_knots_Δ
 end
 
 function get_A_and_B(p)
@@ -474,15 +507,15 @@ function tilted_parabola_model(x, p)
 end
 
 function objective_transmission(u, p) # u = vec_0 befor x0
-
+    
     """
     Objective function for the optimization problem for the transmission
         
         u: Array - Optimization variables
         p: Array - Problem parameters
         """
-    t, κ_intermediate, Δ_intermediate = eval_transmission(u, p) # κ_intermediate, Δ_intermediate are vertically concatenated. containing first their x coordinates and then their y coordinates 
-
+    t, xκ_intermediate, yκ_intermediate, xΔ_intermediate, yΔ_intermediate = eval_transmission(u, p) # κ_intermediate, Δ_intermediate are vertically concatenated. containing first their x coordinates and then their y coordinates 
+    
     global i += 1
     
     #Define weights for the cost functions
@@ -522,7 +555,9 @@ function objective_transmission(u, p) # u = vec_0 befor x0
     # smoothness condition V2 w2 ~ 10
     # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
     # # smoothness condition V3 w2 ~ 8
-    objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+
+    # objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+
     # # smoothness condition V4 
     # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
     # # smoothness condition V5
@@ -534,7 +569,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
     
     push!(objective_function_values_diff_to_amplitude_target, objective_function_value_diff_to_amplitude_target)
     push!(objective_function_values_diff_to_phase_target, objective_function_value_diff_to_phase_target)
-    push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
+    # push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
     
     
     # Plot intermediate steps of the optimization
@@ -560,11 +595,11 @@ function objective_transmission(u, p) # u = vec_0 befor x0
         p2 = plot(collect(-3:0.05:3), unwrapped_phase_transmission .- fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
         plot!(collect(-3:0.05:3), unwrapped_phase_transmission, label="current transmission", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), fitted_phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
-        p3 = plot(κ_intermediate[1], κ_intermediate[2], xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized coupling coefficient κ(z)")
-        p4 = plot(Δ_intermediate[1], Δ_intermediate[2], xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized Δ(z)")
+        p3 = plot(xκ_intermediate, yκ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized coupling coefficient κ(z)")
+        p4 = plot(xΔ_intermediate, yΔ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized Δ(z)")
         p5 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         p6 = plot(objective_function_values_diff_to_phase_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to phase target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
-        p7 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="NOT INCLUDED ATM!!!! : Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        # p7 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="NOT INCLUDED ATM!!!! : Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         # p8 = plot(collect(-3:0.05:3), angle.(t), label="Original", title="n_sample_p = $(length(angle.(r))), Threshold = 2.5", xlabel="Index", ylabel="Value")
         # plot!(collect(-3:0.05:3), eliminate_jumps(angle.(t)), label="Eliminated Jumps")
         # plot!(collect(-3:0.05:3), unwrapped_phase_transmission, label="Built in Julia Unwrap")
@@ -575,26 +610,30 @@ function objective_transmission(u, p) # u = vec_0 befor x0
         # save amplitude and phase values for transmission
         transmission_amplitude_and_phase_array[1] = abs2.(t)
         transmission_amplitude_and_phase_array[2] = unwrap(angle.(t))
-        optimized_parameters_array[1] = κ_intermediate
-        optimized_parameters_array[2] = Δ_intermediate
+        optimized_parameters_array[1] = xκ_intermediate
+        optimized_parameters_array[2] = yκ_intermediate
+        optimized_parameters_array[3] = xκ_intermediate
+        optimized_parameters_array[4] = xΔ_intermediate
 
         df1 = DataFrame(
-            optimized_coupling_coefficient = optimized_parameters_array[1],
-            optimized_detuning = optimized_parameters_array[2]
+            optimized_coupling_coefficient_x = optimized_parameters_array[1],
+            optimized_coupling_coefficient_y = optimized_parameters_array[2],
+            optimized_detuning_x = optimized_parameters_array[3],
+            optimized_detuning_y = optimized_parameters_array[4]
         )
 
         file_path_optimized_parameters = joinpath(plots_folder_path, "results_optimized_parameters.csv")
         CSV.write(file_path_optimized_parameters, df1)
 
         # Combine the plots into one figure with a 3x1 layout
-        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(4, 2),  size=(2000, 2000)) #2000
+        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, layout=(4, 2),  size=(2000, 2000)) #2000
         savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
         display(intermediate_plot_combined)
 
         # Print current cost function values
         println("objective_function_value_diff_to_amplitude_target: ", objective_function_value_diff_to_amplitude_target, " w_amp_diff: ", w_amp_diff, " total: ", w_amp_diff*objective_function_value_diff_to_amplitude_target)
         println("objective_function_value_diff_to_phase_target: ", objective_function_value_diff_to_phase_target, " w_phase_diff: ", w_phase_diff, " total: ", w_phase_diff*objective_function_value_diff_to_phase_target)
-        println("NOT INCLUDED ATM!!!! : objective_function_value_smoothness_condition: ", objective_function_value_smoothness_condition, " w_smooth: ", w_smooth, " total: ", w_smooth*objective_function_value_smoothness_condition)
+        # println("NOT INCLUDED ATM!!!! : objective_function_value_smoothness_condition: ", objective_function_value_smoothness_condition, " w_smooth: ", w_smooth, " total: ", w_smooth*objective_function_value_smoothness_condition)
     end
 
 
@@ -694,10 +733,25 @@ lb = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
 ub = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
 # Bounds for xκ
 lb[1:npts] .= 0.0
-ub[1:npts] .= 2.0
+ub[1:npts] .= 20.0
+# Bounds for yκ
+lb[npts+1:2*npts] .= 0.0
+ub[npts+1:2*npts] .= 3.0
 # Bounds for xΔ
-lb[2*npts+1:3*npts] .= -3
-ub[2*npts+1:3*npts] .= 3
+lb[2*npts+1:3*npts] .= 0.0
+ub[2*npts+1:3*npts] .= 20.0
+# Bounds for yΔ
+lb[3*npts+1:end] .= -3.0
+ub[3*npts+1:end] .= 3.0
+# Claping the x values for the first and last value in xΔ and xκ to 0 and L
+lb[1] = 0.0
+ub[1] = 0.0
+lb[npts] = L
+ub[npts] = L
+lb[2*npts+1] = 0
+ub[2*npts+1] = 0
+lb[3*npts] = L
+ub[3*npts] = L
 
 # Sovle optimization problem
 # println("Solving optimization problem on REFLECTION")
@@ -708,27 +762,30 @@ sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtim
 
 
 # Extracting the optimized κ and Λ
-κ = scale(interpolate(sol_optim.u[1:npts], BSpline(Linear())), range(0, L, length=npts))
-Δ = scale(interpolate(sol_optim.u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
+# κ = scale(interpolate(sol_optim.u[1:npts], BSpline(Linear())), range(0, L, length=npts))
+# Δ = scale(interpolate(sol_optim.u[npts+1:end], BSpline(Linear())), range(0, L, length=npts))
+κ_interp = interpolate((sort(sol_optim.u[1:npts]),), sol_optim.u[npts+1:2*npts], Gridded(Linear()))
+Δ_interp = interpolate((sort(sol_optim.u[2*npts+1:3*npts]),), sol_optim.u[3*npts+1:end], Gridded(Linear()))
+
 
 # End evaluation plots for the optimized solution in amplitude and phase
 # Reflection spectrum - amplitude
 h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, title="Optimized amplitude reflection spectrum", linestyle=:dash)
-plot!(collect(-3:0.05:3), abs2.(eval_reflection(x0, p)[1]), label="Initial guess")
+plot!(collect(-3:0.05:3), abs2.(eval_reflection(vec_0, p)[1]), label="Initial guess")
 plot!(collect(-3:0.05:3), abs2.(eval_reflection(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_amplitude_target_reflection_$timestamp.png")
 display(h)
 
 # Reflection spectrum - phase
 h = plot(collect(-3:0.05:3), phase_target, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase reflection spectrum", linestyle=:dash)
-plot!(collect(-3:0.05:3), unwrap(angle.(eval_reflection(x0, p)[1])), label="Initial guess")
+plot!(collect(-3:0.05:3), unwrap(angle.(eval_reflection(vec_0, p)[1])), label="Initial guess")
 plot!(collect(-3:0.05:3), unwrap(angle.(eval_reflection(sol_optim.u, p)[1])), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_phase_target_reflection_$timestamp.png")
 display(h)
 
 # Transmission spectrum - amplitude
 h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, title="Optimized amplitude transmission spectrum",  linestyle=:dash)
-plot!(collect(-3:0.05:3), abs2.(eval_transmission(x0, p)[1]), label="Initial guess")
+plot!(collect(-3:0.05:3), abs2.(eval_transmission(vec_0, p)[1]), label="Initial guess")
 plot!(collect(-3:0.05:3), abs2.(eval_transmission(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_amplitude_target_transmission_$timestamp.png")
 display(h)
@@ -736,7 +793,7 @@ display(h)
 
 # Transmission spectrum - phase
 h = plot(collect(-3:0.05:3), phase_target, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase transmission spectrum",  linestyle=:dash)
-plot!(collect(-3:0.05:3), unwrap(angle.(eval_transmission(x0, p)[1])), label="Initial guess")
+plot!(collect(-3:0.05:3), unwrap(angle.(eval_transmission(vec_0, p)[1])), label="Initial guess")
 plot!(collect(-3:0.05:3), unwrap(angle.(eval_transmission(sol_optim.u, p)[1])), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_phase_target_transmission_$timestamp.png")
 display(h)
@@ -744,18 +801,18 @@ display(h)
 
 # Plot actual points we are optimizing on into the results to avoid interpolation errors
 # Plotting κ - Coupling coefficient as function of the position  
-h = plot(0:0.05:L, κ(0:0.05:L), xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized coupling coefficient κ(z)")
+h = plot(0:0.05:L, κ_interp(0:0.05:L), xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized coupling coefficient κ(z)")
 display(h)
 
 # Plotting Δ 
-h = plot(0:0.05:L, Δ(0:0.05:L), xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, label="Optimized Δ(z)")
+h = plot(0:0.05:L, Δ_interp(0:0.05:L), xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, label="Optimized Δ(z)")
 display(h)
 
 # Plotting heatmap over z and δ for phase and amplitude of mode A and B (reflection and transmission)
 # params = κ(0:0.05:L), Δ(0:0.05:L), δ₀
 # z = collect(LinRange(0, L, 121))
 const δ₀_heatmap = collect(LinRange(-3,3,1000))
-params = (κ, Δ, δ₀_heatmap)
+params = (κ_interp, Δ_interp, δ₀_heatmap)
 plot_heatmap_over_z_and_δ_for_transmission_and_reflection(params)
 
 # Save and extract amplitude and phase arrays
