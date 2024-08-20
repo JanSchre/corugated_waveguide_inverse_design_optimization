@@ -420,3 +420,316 @@ plot!(x_range, y_interp, label="Interpolated Curve")
 
 
 println("fitted_phase_target_transmission: ", fitted_phase_target_transmission)
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+# function objective_reflection(u, p)
+
+#     """
+#     Objective function for the optimization problem for the reflection
+        
+#         u: Array - Optimization variables
+#         p: Array - Problem parameters
+#         """
+#     r, κ_intermediate, Δ_intermediate = eval_reflection(u, p) # κ_intermediate, Δ_intermediate are vertically concatenated. containing first their x coordinates and then their y coordinates 
+#     global i += 1
+    
+#     #Define weights for the cost functions
+#     w_kappa = 1
+#     w_amp_diff = 1
+#     w_phase_diff = 0.1
+#     w_smooth = 10 #8 #10 #0.25
+
+#     sampled_x = collect(-3:0.05:3)  #tilted_x[sample_indices]
+#     sampled_y = unwrap(angle.(r)) #tilted_y[sample_indices]
+   
+#     # Initial parameter guesses
+#     p0 = [3, 0.0, 0.0, 0.0]
+
+#     lower_p_bounds = [3, 0, -Inf, -1]
+#     upper_p_bounds = [3, 0, Inf, 1]
+
+#     # Perform the fit
+#     fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0, lower = lower_p_bounds, upper = upper_p_bounds)
+#     fitted_params = coef(fit)
+
+#     # Sample the fitted fitted parabola at the same x-values as the original unwrapped phase values
+#     x = collect(-3:0.05:3)
+
+#     # Define the fitted tilted parabola using the fitted parameters
+#     fitted_phase_target = tilted_parabola_model(x, fitted_params)
+#     # println("fitted_phase_target: ", fitted_phase_target)
+#     # println("size fitted_phase_target: ", size(fitted_phase_target))
+
+#     # Objective function difference to target amplitude
+#     objective_function_value_diff_to_amplitude_target = sum(abs2.(abs2.(r) .- amplitude_target))
+    
+#     # Calculate the difference between the current unwrapped phase without tilt (removed via fitting) and offset and the target phase
+#     objective_function_value_diff_to_phase_target = sum(abs2.(unwrap(angle.(r)) .- fitted_phase_target))
+    
+#     # Objective function smoothness condition
+#     # smoothness condition V1 w2 ~ 0.25
+#     # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
+#     # smoothness condition V2 w2 ~ 10
+#     # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+#     # # smoothness condition V3 w2 ~ 8
+#     # --> objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+#     # # smoothness condition V4 
+#     # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
+#     # # smoothness condition V5
+#     # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+#     # # smoothness condition V6 
+#     # κ_spline = scale(interpolate(κ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts)) 
+#     # Δ_spline = scale(interpolate(Δ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts))
+#     # objective_function_value_smoothness_condition = 1*combined_cost_function(κ_spline, collect(LinRange(0, L, npts)), true) + combined_cost_function(Δ_spline, collect(LinRange(0, L, npts)), false)
+    
+#     push!(objective_function_values_diff_to_amplitude_target, objective_function_value_diff_to_amplitude_target)
+#     push!(objective_function_values_diff_to_phase_target, objective_function_value_diff_to_phase_target)
+#     # push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
+    
+    
+#     # Plot intermediate steps of the optimization
+#     if i % 100 == 0
+
+#         # println("Maximum consecutive difference angle.(r): ", max_consecutive_difference(angle.(r)))  
+#         # println("Maximum consecutive difference unwrap(angle.(r)): ", max_consecutive_difference(unwrap(angle.(r))))
+#         # println("Maximum consecutive difference eliminate_jumps(angle.(r)): ", max_consecutive_difference(eliminate_jumps(angle.(r))))    
+
+#         # Plot the original phase
+#         # plt6 = plot(collect(-3:0.05:3), angle.(r), title="Original Phase", xlabel="Index", ylabel="Phase")
+#         # # Plot the unwrapped phase
+#         # plot!(collect(-3:0.05:3), eliminate_jumps(angle.(r)), title="Unwrapped Phase", xlabel="Index", ylabel="Phase")
+#         # display(plt6)
+
+#         # eliminated_jumps_phase_reflection = eliminate_jumps(angle.(r))
+#         unwrapped_phase_reflection = unwrap(angle.(r))
+
+#         # print individual plots
+#         p1 = plot(collect(-3:0.05:3), abs2.(r) .- amplitude_target, label="Difference", legend=:outertop, title="CorruWaveOptim (BBO)  - Iter $i", xlabel="δ", ylabel="Amplitude")
+#         plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
+#         plot!(collect(-3:0.05:3), amplitude_target, label="amp target reflection", marker=:circle, linestyle=:dash)
+#         p2 = plot(collect(-3:0.05:3), unwrapped_phase_reflection .- fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
+#         plot!(collect(-3:0.05:3), unwrapped_phase_reflection, label="current reflection", marker=:diamond, linestyle=:dot)
+#         plot!(collect(-3:0.05:3), fitted_phase_target, label="phase target reflection", marker=:circle, linestyle=:dash)
+#         p3 = plot(κ_intermediate[1], κ_intermediate[2], xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized coupling coefficient κ(z)")
+#         p4 = plot(Δ_intermediate[1], Δ_intermediate[2], xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized Δ(z)")
+#         p5 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+#         p6 = plot(objective_function_values_diff_to_phase_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to phase target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+#         p7 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="NOT INCLUDED ATM!!!! : Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+#         # p8 = plot(collect(-3:0.05:3), angle.(r), label="Original", title="n_sample_p = $(length(angle.(r))), Threshold = 2.5", xlabel="Index", ylabel="Value")
+#         # plot!(collect(-3:0.05:3), eliminate_jumps(angle.(r)), label="Eliminated Jumps")
+#         # plot!(collect(-3:0.05:3), unwrapped_phase_reflection, label="Built in Julia Unwrap")
+
+#         # print parabola fit params 
+#         # println("Fitted parameters: a=$(fitted_params[1]), b=$(fitted_params[2]), c=$(fitted_params[3]), theta=$(fitted_params[4])")
+
+#         # save amplitude and phase values for reflection
+#         reflection_amplitude_and_phase_array[1] = abs2.(r)
+#         reflection_amplitude_and_phase_array[2] = unwrap(angle.(r))
+#         optimized_parameters_array[1] = κ_intermediate
+#         optimized_parameters_array[2] = Δ_intermediate
+
+#         df1 = DataFrame(
+#             optimized_coupling_coefficient_x = optimized_parameters_array[1][1],
+#             optimized_coupling_coefficient_y = optimized_parameters_array[1][2],
+#             optimized_detuning_x = optimized_parameters_array[2][1],
+#             optimized_detuning_y = optimized_parameters_array[2][2]
+#         )
+
+#         file_path_optimized_parameters = joinpath(plots_folder_path, "results_optimized_parameters.csv")
+#         CSV.write(file_path_optimized_parameters, df1)
+
+#         # Combine the plots into one figure with a 3x1 layout
+#         intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(3, 2),  size=(1500, 1500)) #2000
+#         savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
+#         display(intermediate_plot_combined)
+
+#         # Print current cost function values
+#         println("objective_function_value_diff_to_amplitude_target: ", objective_function_value_diff_to_amplitude_target, " w_amp_diff: ", w_amp_diff, " total: ", w_amp_diff*objective_function_value_diff_to_amplitude_target)
+#         println("objective_function_value_diff_to_phase_target: ", objective_function_value_diff_to_phase_target, " w_phase_diff: ", w_phase_diff, " total: ", w_phase_diff*objective_function_value_diff_to_phase_target)
+#         println("NOT INCLUDED ATM!!!! : objective_function_value_smoothness_condition: ", objective_function_value_smoothness_condition, " w_smooth: ", w_smooth, " total: ", w_smooth*objective_function_value_smoothness_condition)
+#     end
+
+
+#     # Cost function maybe pearson correlation instead of abs2 eucledian distance
+#     return w_amp_diff*objective_function_value_diff_to_amplitude_target + w_phase_diff*objective_function_value_diff_to_phase_target   # + w_smooth*objective_function_value_smoothness_condition
+# end
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+function objective_reflection(u, p) # u = vec_0 befor x0
+    
+    """
+    Objective function for the optimization problem for the reflection
+        
+        u: Array - Optimization variables
+        p: Array - Problem parameters
+        """
+    r, xκ_intermediate, yκ_intermediate, xΔ_intermediate, yΔ_intermediate = eval_reflection(u, p) # κ_intermediate, Δ_intermediate are vertically concatenated. containing first their x coordinates and then their y coordinates 
+    
+    global i += 1
+    
+    #Define weights for the cost functions
+    w_kappa = 1
+    w_amp_diff = 1
+    w_phase_diff = 0.1
+    w_smooth = 10 #8 #10 #0.25
+
+    sampled_x = collect(-3:0.05:3)  #tilted_x[sample_indices]
+    sampled_y = unwrap(angle.(r)) #tilted_y[sample_indices]
+   
+    # Initial parameter guesses
+    p0 = [3, 0.0, 0.0, 0.0]
+
+    lower_p_bounds = [-Inf, 0, -Inf, -1]
+    upper_p_bounds = [Inf, 0, Inf, 1]
+
+    # Perform the fit
+    fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0, lower = lower_p_bounds, upper = upper_p_bounds)
+    fitted_params = coef(fit)
+
+    # Sample the fitted fitted parabola at the same x-values as the original unwrapped phase values
+    x = collect(-3:0.05:3)
+
+    # Define the fitted tilted parabola using the fitted parameters
+    fitted_phase_target = tilted_parabola_model(x, fitted_params)
+
+    # Objective function difference to target amplitude
+    objective_function_value_diff_to_amplitude_target = sum(abs2.(abs2.(r) .- amplitude_target))
+    
+    # Calculate the difference between the current unwrapped phase without tilt (removed via fitting) and offset and the target phase
+    objective_function_value_diff_to_phase_target = sum(abs2.(unwrap(angle.(r)) .- fitted_phase_target))
+    
+    # Objective function smoothness condition
+    # smoothness condition V1 w2 ~ 0.25
+    # objective_function_value_smoothness_condition = sum(abs2.(diff(κ_intermediate))) + sum(abs2.(diff(Δ_intermediate)))
+    # smoothness condition V2 w2 ~ 10
+    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    # # smoothness condition V3 w2 ~ 8
+    # --> objective_function_value_smoothness_condition = w_kappa * curvature_smoothness(κ_intermediate) + curvature_smoothness(Δ_intermediate)
+    # # smoothness condition V4 
+    # objective_function_value_smoothness_condition = variation_coefficient(κ_intermediate) + variation_coefficient(Δ_intermediate)
+    # # smoothness condition V5
+    # objective_function_value_smoothness_condition = derivative_smoothness(κ_intermediate) + derivative_smoothness(Δ_intermediate)
+    # # smoothness condition V6 
+    # κ_spline = scale(interpolate(κ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts)) 
+    # Δ_spline = scale(interpolate(Δ_intermediate, BSpline(Cubic(Line(OnGrid())))), LinRange(0, L, npts))
+    # objective_function_value_smoothness_condition = 1*combined_cost_function(κ_spline, collect(LinRange(0, L, npts)), true) + combined_cost_function(Δ_spline, collect(LinRange(0, L, npts)), false)
+    
+    push!(objective_function_values_diff_to_amplitude_target, objective_function_value_diff_to_amplitude_target)
+    push!(objective_function_values_diff_to_phase_target, objective_function_value_diff_to_phase_target)
+    # push!(objective_function_values_smoothness_condition, objective_function_value_smoothness_condition)
+    
+    
+    # Plot intermediate steps of the optimization
+    if i % 1000 == 0
+
+        # println("Maximum consecutive difference angle.(r): ", max_consecutive_difference(angle.(r)))  
+        # println("Maximum consecutive difference unwrap(angle.(r)): ", max_consecutive_difference(unwrap(angle.(r))))
+        # println("Maximum consecutive difference eliminate_jumps(angle.(r)): ", max_consecutive_difference(eliminate_jumps(angle.(r))))    
+
+        # Plot the original phase
+        # plt6 = plot(collect(-3:0.05:3), angle.(r), title="Original Phase", xlabel="Index", ylabel="Phase")
+        # # Plot the unwrapped phase
+        # plot!(collect(-3:0.05:3), eliminate_jumps(angle.(r)), title="Unwrapped Phase", xlabel="Index", ylabel="Phase")
+        # display(plt6)
+
+        # eliminated_jumps_phase_reflection = eliminate_jumps(angle.(r))
+        unwrapped_phase_reflection = unwrap(angle.(r))
+
+        # print individual plots
+        p1 = plot(collect(-3:0.05:3), abs2.(r) .- amplitude_target, label="Difference", legend=:outertop, title="CorruWaveOptim (BBO)  - Iter $i - Optim on reflection", xlabel="δ", ylabel="Amplitude")
+        plot!(collect(-3:0.05:3), abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.05:3), amplitude_target, label="amp target reflection", marker=:circle, linestyle=:dash)
+        p2 = plot(collect(-3:0.05:3), unwrapped_phase_reflection .- fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
+        plot!(collect(-3:0.05:3), unwrapped_phase_reflection, label="current reflection", marker=:diamond, linestyle=:dot)
+        plot!(collect(-3:0.05:3), fitted_phase_target, label="phase target reflection", marker=:circle, linestyle=:dash)
+        p3 = plot(xκ_intermediate, yκ_intermediate, xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized coupling coefficient κ(z)")
+        p4 = plot(xΔ_intermediate, yΔ_intermediate, xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized Δ(z)")
+        p5 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        p6 = plot(objective_function_values_diff_to_phase_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to phase target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        # p7 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="NOT INCLUDED ATM!!!! : Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        # p8 = plot(collect(-3:0.05:3), angle.(r), label="Original", title="n_sample_p = $(length(angle.(r))), Threshold = 2.5", xlabel="Index", ylabel="Value")
+        # plot!(collect(-3:0.05:3), eliminate_jumps(angle.(r)), label="Eliminated Jumps")
+        # plot!(collect(-3:0.05:3), unwrapped_phase_reflection, label="Built in Julia Unwrap")
+
+        # print parabola fit params 
+        # println("Fitted parameters: a=$(fitted_params[1]), b=$(fitted_params[2]), c=$(fitted_params[3]), theta=$(fitted_params[4])")
+
+        # save amplitude and phase values for reflection
+        reflection_amplitude_and_phase_array[1] = abs2.(r)
+        reflection_amplitude_and_phase_array[2] = unwrap(angle.(r))
+        optimized_parameters_array[1] = xκ_intermediate
+        optimized_parameters_array[2] = yκ_intermediate
+        optimized_parameters_array[3] = xκ_intermediate
+        optimized_parameters_array[4] = xΔ_intermediate
+        # Extract fitted_phase_target for final plots 
+        fitted_phase_target_reflection = fitted_phase_target
+
+        df1 = DataFrame(
+            optimized_coupling_coefficient_x = optimized_parameters_array[1],
+            optimized_coupling_coefficient_y = optimized_parameters_array[2],
+            optimized_detuning_x = optimized_parameters_array[3],
+            optimized_detuning_y = optimized_parameters_array[4]
+        )
+
+        file_path_optimized_parameters = joinpath(plots_folder_path, "results_optimized_parameters.csv")
+        CSV.write(file_path_optimized_parameters, df1)
+
+        # Combine the plots into one figure with a 3x1 layout
+        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, layout=(3, 2),  size=(1500, 1500)) #2000
+        savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
+        display(intermediate_plot_combined)
+
+        # Print current cost function values
+        println("objective_function_value_diff_to_amplitude_target: ", objective_function_value_diff_to_amplitude_target, " w_amp_diff: ", w_amp_diff, " total: ", w_amp_diff*objective_function_value_diff_to_amplitude_target)
+        println("objective_function_value_diff_to_phase_target: ", objective_function_value_diff_to_phase_target, " w_phase_diff: ", w_phase_diff, " total: ", w_phase_diff*objective_function_value_diff_to_phase_target)
+        # println("NOT INCLUDED ATM!!!! : objective_function_value_smoothness_condition: ", objective_function_value_smoothness_condition, " w_smooth: ", w_smooth, " total: ", w_smooth*objective_function_value_smoothness_condition)
+    end
+
+
+    # Cost function maybe pearson correlation instead of abs2 eucledian distance
+    return w_amp_diff*objective_function_value_diff_to_amplitude_target + w_phase_diff*objective_function_value_diff_to_phase_target  # + w_smooth*objective_function_value_smoothness_condition 
+end
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
