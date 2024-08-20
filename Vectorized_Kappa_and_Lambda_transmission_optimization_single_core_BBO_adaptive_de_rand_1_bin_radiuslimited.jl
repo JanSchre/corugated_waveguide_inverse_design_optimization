@@ -25,7 +25,7 @@ const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 # Define the maximum time for the optimization
 const max_time_optim = 100 # seconds
 # Define the number of points in the optimization grid
-const npts = 20
+const npts = 10
 # Load the optimization parameters
 load_optimization_parameters = false
 csv_file_path_optimized_corrugation_parameters = raw"D:\Documents\CFEL\Masterthesis\Local Code\Plots\optimization intermediat steps\130824_transmission_quadratic_phase_perfect_transmission\results_optimized_parameters.csv"
@@ -179,6 +179,8 @@ function eval_reflection(u, p) # u = x0 = vec_0
     x_knots_Δ = sort(u[2*npts+1:3*npts])
     y_knots_Δ = u[3*npts+1:end]
 
+    print("size u: ", size(u))
+
     # Create the interpolation objects using Gridded interpolation
     κ_interp = interpolate((x_knots_κ,), y_knots_κ, Gridded(Linear()))
     Δ_interp = interpolate((x_knots_Δ,), y_knots_Δ, Gridded(Linear()))
@@ -206,8 +208,7 @@ function eval_reflection(u, p) # u = x0 = vec_0
 
     # Transmission and reflection coefficients
     # t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2]  
-    r = sol_coupled_modes.u[2][:, 1] ./ sol_coupled_modes.u[end][:, 2]
-    
+    r = sol_coupled_modes.u[2][:, 1] ./ sol_coupled_modes.u[end][:, 2] # size of r: (121,)
     return r, x_knots_κ, y_knots_κ, x_knots_Δ, y_knots_Δ
 end
 
@@ -227,9 +228,9 @@ function eval_transmission(u, p) # u = vec_0 # buggs only when running whole scr
     # Define the range for interpolation
     x_range = range(1, stop=L, length=npts)
     # Ensure the range is compatible with the axis of the interpolation object
-    if length(x_range) != length(x_knots_κ) || length(x_range) != length(x_knots_Δ)
-        error("The range is not compatible with the axis of the interpolation object")
-    end
+    # if length(x_range) != length(x_knots_κ) || length(x_range) != length(x_knots_Δ)
+    #     error("The range is not compatible with the axis of the interpolation object")
+    # end
 
     # Plot the original points and the interpolated curves
     # plt = plot(x_knots_κ, y_knots_κ, seriestype=:scatter, label="Original Points κ", xlabel="x", ylabel="y", title="Linear Interpolation κ")
@@ -246,8 +247,7 @@ function eval_transmission(u, p) # u = vec_0 # buggs only when running whole scr
     sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan)
 
     # Transmission and reflection coefficients
-    t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2] # In case of doubt test sol_coupled_modes.u[1][:, 1] ./ sol_coupled_modes.u[end][:, 2] but maybe already correct. Test it! 
-    
+    t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2] 
     return t, x_knots_κ, y_knots_κ, x_knots_Δ, y_knots_Δ
 end
 
@@ -339,7 +339,7 @@ end
 
 i = 0
 
-function objective_reflection(u, p) # u = vec_0 befor x0
+function objective_reflection(u, p)
     
     """
     Objective function for the optimization problem for the reflection
@@ -361,10 +361,13 @@ function objective_reflection(u, p) # u = vec_0 befor x0
     sampled_y = unwrap(angle.(r)) #tilted_y[sample_indices]
    
     # Initial parameter guesses
-    p0 = [3, 0.0, 0.0, 0.0]
+    # p0 = [3, 0.0, 0.0, 0.0]
+    p0 = [3, 0.0, 0.0]
 
-    lower_p_bounds = [-Inf, 0, -Inf, -1]
-    upper_p_bounds = [Inf, 0, Inf, 1]
+    # lower_p_bounds = [-Inf, 0, -Inf, -1]
+    # upper_p_bounds = [Inf, 0, Inf, 1]
+    lower_p_bounds = [-Inf, -Inf, -Inf]
+    upper_p_bounds = [Inf, Inf, Inf]
 
     # Perform the fit
     fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0, lower = lower_p_bounds, upper = upper_p_bounds)
@@ -488,7 +491,7 @@ function tilted_parabola_model(x, p)
     # tilted_coords = rotation_matrix * coords
     tilted_coords = coords
 
-    return tilted_coords[2, :]  # Return the y-coordinates after rotation
+    return tilted_coords[2, :]  # Return the y-coordinates after (rotation)
 end
 
 function objective_transmission(u, p) # u = vec_0 befor x0
@@ -605,7 +608,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
         optimized_parameters_array[3] = xκ_intermediate
         optimized_parameters_array[4] = xΔ_intermediate
         # Extract fitted_phase_target for final plots 
-        fitted_phase_target_transmission = fitted_phase_target
+        # fitted_phase_target_transmission = fitted_phase_target
 
         df1 = DataFrame(
             optimized_coupling_coefficient_x = optimized_parameters_array[1],
@@ -703,14 +706,16 @@ else
     # xκ = zeros(npts)
     # vec_Δ = vcat(LinRange(0,L,npts), zeros(npts)) # linear initial xΔ, and 0 y
 
-    # Finding a seed for perfect amplitude and quadratic phase upon transmission
+    # Seed for perfect amplitude and quadratic phase upon transmission
     # κ = linear_interpolation([0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10], [0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10]) 
     Λ_initial_interp = linear_interpolation([0.0, 6.0, 10.0, 20.0], 0.40.*[0.0, 6.0, 10.0, 20.0])
     # linear chrip for Λ and flat for κ with fading
     κ_initial_interp = linear_interpolation([0.0, 0.2, 0.4, 0.6, 1.0, 2.0, 7.0, 9.0, 14.0, 18.0, 19.0, 19.6, 20.0], 4.2.*[0.01, 0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.3, 0.1, 0.01]) 
-    vec_κ = vcat(LinRange(0,L,npts), [κ_initial_interp(x) for x in LinRange(0,L,npts)]) # linear initial xκ, linear initial yκ
+    # vec_κ = vcat(LinRange(0,L,npts), [κ_initial_interp(x) for x in LinRange(0,L,npts)]) # linear initial xκ, linear initial yκ
+    vec_Δ = vcat([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0], [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]) # linear initial xκ, linear initial yκ
     # xκ = zeros(npts)
-    vec_Δ = vcat(LinRange(0,L,npts), [Λ_initial_interp(x) for x in LinRange(0,L,npts)]) # linear initial xκ, and lower slope linear yΔ - corrsponds to linear chirp in the corrugation
+    # vec_Δ = vcat(LinRange(0,L,npts), [Λ_initial_interp(x) for x in LinRange(0,L,npts)]) # linear initial xκ, and lower slope linear yΔ - corrsponds to linear chirp in the corrugation
+    vec_κ = vcat([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0], 4.2.*[0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.3, 0.2, 0.1]) # linear initial xκ, and lower slope linear yΔ - corrsponds to linear chirp in the corrugation
 
     # npts_half = Int(npts * 0.5)
     # xΔ[1:npts_half-5] .= 1.0
