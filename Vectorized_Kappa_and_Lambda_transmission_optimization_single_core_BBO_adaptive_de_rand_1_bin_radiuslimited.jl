@@ -3,7 +3,7 @@ using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/190824_first_test_x_y_knots/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/200824_test/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
@@ -23,7 +23,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 200 # seconds
+const max_time_optim = 20 # seconds
 # Define the number of points in the optimization grid
 const npts = 20
 # Load the optimization parameters
@@ -41,11 +41,14 @@ const L = 20.0
 global objective_function_values_diff_to_amplitude_target = []
 global objective_function_values_diff_to_phase_target = []
 global objective_function_values_smoothness_condition = []
+global fitted_phase_target_transmission = []
 # Define global arrays for amplitude and phase values for reflection and transmission for extraction
 global reflection_amplitude_and_phase_array = [[], []]
 global transmission_amplitude_and_phase_array = [[], []]
 global reflection_amplitude_and_phase_array = [[], []]
 global optimized_parameters_array = [[], [], [], []]
+
+
 
 
 # Inintial conditions
@@ -202,9 +205,10 @@ function eval_reflection(u, p) # u = x0 = vec_0
     sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan)
 
     # Transmission and reflection coefficients
-    t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2] # In case of doubt test sol_coupled_modes.u[1][:, 1] ./ sol_coupled_modes.u[end][:, 2] but maybe already correct. Test it! 
+    # t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2]  
+    r = sol_coupled_modes.u[end][:, 1] ./ sol_coupled_modes.u[end][:, 2]
 
-    return t, x_knots_κ, y_knots_κ, x_knots_Δ, y_knots_Δ
+    return r, x_knots_κ, y_knots_κ, x_knots_Δ, y_knots_Δ
 end
 
 function eval_transmission(u, p) # u = vec_0 # buggs only when running whole script becaus u has a problem and does not look like vec_0 yet....
@@ -370,6 +374,8 @@ function objective_reflection(u, p)
 
     # Define the fitted tilted parabola using the fitted parameters
     fitted_phase_target = tilted_parabola_model(x, fitted_params)
+    println("fitted_phase_target: ", fitted_phase_target)
+    println("size fitted_phase_target: ", size(fitted_phase_target))
 
     # Objective function difference to target amplitude
     objective_function_value_diff_to_amplitude_target = sum(abs2.(abs2.(t) .- amplitude_target))
@@ -450,7 +456,7 @@ function objective_reflection(u, p)
         CSV.write(file_path_optimized_parameters, df1)
 
         # Combine the plots into one figure with a 3x1 layout
-        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(4, 2),  size=(2000, 2000)) #2000
+        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, p7, layout=(3, 2),  size=(1500, 1500)) #2000
         savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
         display(intermediate_plot_combined)
 
@@ -508,8 +514,8 @@ function objective_transmission(u, p) # u = vec_0 befor x0
     # Initial parameter guesses
     p0 = [3, 0.0, 0.0, 0.0]
 
-    lower_p_bounds = [3, 0, -Inf, -1]
-    upper_p_bounds = [3, 0, Inf, 1]
+    lower_p_bounds = [-Inf, 0, -Inf, -1]
+    upper_p_bounds = [Inf, 0, Inf, 1]
 
     # Perform the fit
     fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0, lower = lower_p_bounds, upper = upper_p_bounds)
@@ -551,7 +557,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
     
     
     # Plot intermediate steps of the optimization
-    if i % 1000 == 0
+    if i % 100 == 0
 
         # println("Maximum consecutive difference angle.(t): ", max_consecutive_difference(angle.(t)))  
         # println("Maximum consecutive difference unwrap(angle.(t)): ", max_consecutive_difference(unwrap(angle.(t))))
@@ -592,6 +598,8 @@ function objective_transmission(u, p) # u = vec_0 befor x0
         optimized_parameters_array[2] = yκ_intermediate
         optimized_parameters_array[3] = xκ_intermediate
         optimized_parameters_array[4] = xΔ_intermediate
+        # Extract fitted_phase_target for final plots 
+        fitted_phase_target_transmission = fitted_phase_target
 
         df1 = DataFrame(
             optimized_coupling_coefficient_x = optimized_parameters_array[1],
@@ -604,7 +612,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
         CSV.write(file_path_optimized_parameters, df1)
 
         # Combine the plots into one figure with a 3x1 layout
-        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, layout=(4, 2),  size=(2000, 2000)) #2000
+        intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, layout=(3, 2),  size=(1500, 1500)) #2000
         savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
         display(intermediate_plot_combined)
 
@@ -755,6 +763,21 @@ sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtim
 κ_interp = interpolate((sort(sol_optim.u[1:npts]),), sol_optim.u[npts+1:2*npts], Gridded(Linear()))
 Δ_interp = interpolate((sort(sol_optim.u[2*npts+1:3*npts]),), sol_optim.u[3*npts+1:end], Gridded(Linear()))
 
+# Fitting the unwrapped phase to the target phase to remove offset
+sampled_x = collect(-3:0.05:3)  #tilted_x[sample_indices]
+sampled_y = unwrap(angle.(eval_transmission(sol_optim.u, p)[1])) #tilted_y[sample_indices]
+# Initial parameter guesses
+p0 = [3, 0.0, 0.0, 0.0]
+lower_p_bounds = [-Inf, 0, -Inf, -1]
+upper_p_bounds = [Inf, 0, Inf, 1]
+fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0, lower = lower_p_bounds, upper = upper_p_bounds)
+fitted_params = coef(fit)
+# Sample the fitted fitted parabola at the same x-values as the original unwrapped phase values
+x = collect(-3:0.05:3)
+# Define the fitted tilted parabola using the fitted parameters
+fitted_phase_target = tilted_parabola_model(x, fitted_params)
+println("final fitted_phase_target: ", fitted_phase_target)
+println("final size fitted_phase_target: ", size(fitted_phase_target))
 
 # End evaluation plots for the optimized solution in amplitude and phase
 # Reflection spectrum - amplitude
@@ -765,7 +788,7 @@ savefig(plots_folder_path * "optimization_amplitude_target_reflection_$timestamp
 display(h)
 
 # Reflection spectrum - phase
-h = plot(collect(-3:0.05:3), phase_target, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase reflection spectrum", linestyle=:dash)
+h = plot(collect(-3:0.05:3), fitted_phase_target, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase reflection spectrum", linestyle=:dash)
 plot!(collect(-3:0.05:3), unwrap(angle.(eval_reflection(vec_0, p)[1])), label="Initial guess")
 plot!(collect(-3:0.05:3), unwrap(angle.(eval_reflection(sol_optim.u, p)[1])), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_phase_target_reflection_$timestamp.png")
@@ -780,7 +803,7 @@ display(h)
 
 
 # Transmission spectrum - phase
-h = plot(collect(-3:0.05:3), phase_target, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase transmission spectrum",  linestyle=:dash)
+h = plot(collect(-3:0.05:3), fitted_phase_target, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase transmission spectrum",  linestyle=:dash)
 plot!(collect(-3:0.05:3), unwrap(angle.(eval_transmission(vec_0, p)[1])), label="Initial guess")
 plot!(collect(-3:0.05:3), unwrap(angle.(eval_transmission(sol_optim.u, p)[1])), label="Optimized", marker=:diamond, linestyle=:dot)
 savefig(plots_folder_path * "optimization_phase_target_transmission_$timestamp.png")
@@ -789,11 +812,13 @@ display(h)
 
 # Plot actual points we are optimizing on into the results to avoid interpolation errors
 # Plotting κ - Coupling coefficient as function of the position  
-h = plot(0:0.05:L, κ_interp(0:0.05:L), xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized coupling coefficient κ(z)")
+h = plot(0:0.05:L, κ_interp(0:0.05:L), xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized κ(z)")
+plot!(vec_κ[1:npts], vec_κ[npts+1:end], xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Initial guess")
 display(h)
 
 # Plotting Δ 
 h = plot(0:0.05:L, Δ_interp(0:0.05:L), xlabel="z", ylabel="Δ(z)", marker=:cross, linestyle=:dot, label="Optimized Δ(z)")
+plot!(vec_Δ[1:npts], vec_Δ[npts+1:end], xlabel="z", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Initial guess")
 display(h)
 
 # Plotting heatmap over z and δ for phase and amplitude of mode A and B (reflection and transmission)
@@ -810,7 +835,9 @@ transmission_amplitude_and_phase_array[2] = unwrap(angle.(eval_transmission(sol_
 reflection_amplitude_and_phase_array[1] = abs2.(eval_reflection(sol_optim.u, p)[1])
 reflection_amplitude_and_phase_array[2] = unwrap(angle.(eval_reflection(sol_optim.u, p)[1]))
 optimized_parameters_array[1] = sol_optim.u[1:npts]
-optimized_parameters_array[2] = sol_optim.u[npts+1:end]
+optimized_parameters_array[2] = sol_optim.u[npts+1:2*npts]
+optimized_parameters_array[3] = sol_optim.u[2*npts+1:3*npts]
+optimized_parameters_array[4] = sol_optim.u[3*npts+1:end]
 
 # Create a DataFrames from the arrays
 df1 = DataFrame(
@@ -822,11 +849,13 @@ df1 = DataFrame(
 df2 = DataFrame(
     objective_function_values_diff_to_amplitude_target = objective_function_values_diff_to_amplitude_target,
     objective_function_values_diff_to_phase_target = objective_function_values_diff_to_phase_target,
-    objective_function_values_smoothness_condition = objective_function_values_smoothness_condition,
+    # objective_function_values_smoothness_condition = objective_function_values_smoothness_condition,
 )
 df3 = DataFrame(
-    optimized_coupling_coefficient = optimized_parameters_array[1],
-    optimized_detuning = optimized_parameters_array[2]
+            optimized_coupling_coefficient_x = optimized_parameters_array[1],
+            optimized_coupling_coefficient_y = optimized_parameters_array[2],
+            optimized_detuning_x = optimized_parameters_array[3],
+            optimized_detuning_y = optimized_parameters_array[4]
 )
 
 # Define the file path
@@ -845,11 +874,11 @@ script_content = read(script_filename, String)
 # Step 2: Access the last elements of the arrays
 last_value_diff_to_amplitude_target = objective_function_values_diff_to_amplitude_target[end]
 last_value_diff_to_phase_target = objective_function_values_diff_to_phase_target[end]
-last_value_smoothness_condition = objective_function_values_smoothness_condition[end]
+# last_value_smoothness_condition = objective_function_values_smoothness_condition[end]
 println()
 println("Last value of objective_function_values_diff_to_amplitude_target: $last_value_diff_to_amplitude_target\n")
 println("Last value of objective_function_values_diff_to_phase_target: $last_value_diff_to_phase_target\n")
-println("Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
+# println("Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
 
 # Step 3: Write to a .txt file
 output_filename = joinpath(plots_folder_path, "script_and_last_values.txt")
@@ -862,236 +891,10 @@ open(output_filename, "w") do file
     write(file, "\n\n# Last values of the arrays\n")
     write(file, "Last value of objective_function_values_diff_to_amplitude_target: $last_value_diff_to_amplitude_target\n")
     write(file, "Last value of objective_function_values_diff_to_phase_target: $last_value_diff_to_phase_target\n")
-    write(file, "Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
+    # write(file, "Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
 end
 
 println("Script and last values saved to $output_filename")
 
 
 
-
-
-
-
-
-
-
-## Test stuff: ------------------------------------------------------------------------------------------------------------------
-# a = [0 0; 0.25 0.0625; 0.5 0.25; 1.0 1.0; 2.0 4.0; 3.0 9.0; 4.0 16.0; 5.0 25.0]
-# a = [0 0; 1.0 1.0; 2.0 4.0; 3.0 9.0; 4.0 16.0; 5.0 25.0]
-# a = [0 0; 1.0 1.0; 2.0 2.0; 3.0 3.0; 4.0 4.0; 5.0 5.0]
-# a = [(0.0, 0.5), (1.0, 0.5), (2.0, 0.5), (3.0, 0.5), (4.0, 0.5)]
-
-function trapezoidal_rule(x::Vector{Float64}, y::Vector{Float64})
-    n = length(x)
-    area = 0.0
-    for i in 1:(n-1)
-        area += 0.5 * (x[i+1] - x[i]) * (y[i+1] + y[i])
-    end
-    return area
-end
-
-# function simpsons_rule(x::Vector{Float64}, y::Vector{Float64})
-#     n = length(x)
-#     if n % 2 == 0
-#         error("Simpson's rule requires an odd number of points")
-#     end
-#     h = (x[end] - x[1]) / (n - 1)
-#     area = y[1] + y[end]
-#     for i in 2:2:(n-1)
-#         area += 4 * y[i]
-#     end
-#     for i in 3:2:(n-2)
-#         area += 2 * y[i]
-#     end
-#     return (h / 3) * area
-# end
-
-
-x = [0.0, 1.0, 2.0, 4.0, 7.0]
-y = [0.0, 1.0, 4.0, 16.0, 49.0]
-
-@time area_trapezoidal = trapezoidal_rule(x, y)
-println("Area using trapezoidal rule: ", area_trapezoidal)
-
-# @time area_simpsons = simpsons_rule(x, y)
-# println("Area using Simpson's rule: ", area_simpsons)
-
-
-npts = 20 
-a = zeros(2*npts)
-a[1:npts] = vec_κ[1:npts]
-a[npts+1:end] = [0.0011865529392002753, 0.12827853321088487, 0.6371800684267647, 1.0420727877409188, 0.9624448856850145, 0.9598093777939408, 1.1844092002497038, 1.139555759114193, 1.0858990123748946, 1.1122695369508553, 1.5283484199381128, 1.7676576346439918, 1.720457941054694, 1.3414057573278735, 0.8858130889613549, 0.5843926382743072, 0.2928991265975356, 0.10101453141777615, 0.3227546541257597, 1.0014889689843527]
-println("a: ", a)
-
-
-
-plt = plot(a[1:npts],a[npts+1:end])
-
-println("a: ", a)
-first_derivative = diff(a, dims=1)
-# extrapolate linearly to keep the same length
-push!(first_derivative, (1*(first_derivative[end] - first_derivative[end-1]) + first_derivative[end]))
-println("first_derivative: ", first_derivative)
-
-# plot!(first_derivative[1:npts],first_derivative[npts+1:end])
-plot!(a[1:npts],first_derivative[npts+1:end])
-
-println("area und second derivative: ", trapezoidal_rule(a[1:npts], first_derivative[npts+1:end]))
-# display(plt)
-
-## -------------------------------------------------------------------------------------------------------------------------------- 
-
-function curvature_smoothness(x::Vector{Tuple{Float64, Float64}})
-    n = length(x)
-    if n < 3
-        return 0.0  # Not enough points to calculate curvature
-    end
-    plt = plot(x)
-    # Calculate first derivatives
-    # first_derivative = [(x[i+1][2] - x[i][2]) / (x[i+1][1] - x[i][1]) for i in 1:n-1]
-    first_derivative = diff(x; dims=2)
-
-    plot!(first_derivative)
-    # Calculate second derivatives
-    # second_derivative = [(first_derivative[i+1] - first_derivative[i]) / (x[i+2][1] - x[i][1]) for i in 1:n-2]
-    second_derivative = diff(first_derivative; dims=2)
-
-    plot!(second_derivative)
-    display(plt)
-    # Return the mean of the squared second derivatives
-    return mean(second_derivative.^2)
-end
-
-# Example usage
-# points = [(0.0, 0.5), (1.0, 0.5), (2.0, 0.5), (3.0, 0.5), (4.0, 0.5)]
-points = [(0.0, 0.0), (0.25, 0.0625), (0.5, 0.25), (1.0, 1.0), (2.0, 4.0), (3.0, 9.0), (4.0, 16.0), (5.0, 25.0)]
-plot(points)
-smoothness_cost = curvature_smoothness(points)
-println("Smoothness cost: ", smoothness_cost)
-
-
-## -------------------------------------------------------------------------------------------------------------------------------- 
-# Define the range and number of sample points
-# equidistant_range = range(1, 20, length=20)
-
-# Apply a non-linear transformation to make it non-equidistant
-# x_range = exp.(equidistant_range)
-x_range = [1.0, 4.0, 9.0, 16.0, 25.0, 36.0, 49.0, 64.0, 81.0, 100.0, 121.0, 144.0, 169.0, 196.0, 225.0, 256.0, 289.0, 324.0, 361.0, 400.0]
-# x_range = range(1, 20, length=20)
-# Calculate the corresponding y values for the function x^2
-# y_values = x_range .^ 4 .* 70000.5 .* randn(length(x_range)) .+ 10000 .* randn(length(x_range))
-# y_values = x_range .^ 9
-y_values = x_range .^ 7
-println(361^7)
-
-# Combine x and y values into a single vector
-points = vcat(x_range, y_values)
-
-# Print the points
-println(points)
-println()
-# Plot the points
-plt = plot(points[1:npts], points[npts+1:end], label="points[1:npts], points[npts+1:end]", marker=:circle)
-plot!(LinRange(1,L,npts), points[npts+1:end], label="LinRange(1,L,npts), points[npts+1:end]", marker=:circle)
-display(plt)
-
-println("Smoothness cost mean((second_derivative[npts+1:end]).^2): ", curvature_smoothness(points[npts+1:end]))
-
-println("approx area under second derivative by trapezoidal_rule: ", trapezoidal_rule(points[1:npts], points[npts+1:end]))
-
-
-
-# npts = 20 
-# a = zeros(2*npts)
-# a[1:npts] = vec_κ[1:npts]
-# a[npts+1:end] = [0.0011865529392002753, 0.12827853321088487, 0.6371800684267647, 1.0420727877409188, 0.9624448856850145, 0.9598093777939408, 1.1844092002497038, 1.139555759114193, 1.0858990123748946, 1.1122695369508553, 1.5283484199381128, 1.7676576346439918, 1.720457941054694, 1.3414057573278735, 0.8858130889613549, 0.5843926382743072, 0.2928991265975356, 0.10101453141777615, 0.3227546541257597, 1.0014889689843527]
-# a = ones(2*npts)
-# println("a: ", a)
-
-function curvature_smoothness(x::Vector)
-    first_derivative = diff(x, dims=1)  # First discrete derivative
-    # extrapolate linearly to keep the same length - needed? Or can we just ignore the last value?
-    # push!(first_derivative, (1*(first_derivative[end] - first_derivative[end-1]) + first_derivative[end]))
-    second_derivative = diff(first_derivative, dims=1)  # Second discrete derivative by applying diff again
-    return mean((second_derivative).^2)  # Return the mean elementwise squared second derivative over the y coordinates of the second_derivative
-end
-
-function trapezoidal_rule(x::Base.Float64, y::Base.Float64)
-    n = length(x)
-    area = 0.0
-    for i in 1:(n-1)
-        area += 0.5 * (x[i+1] - x[i]) * (y[i+1] + y[i])
-    end
-    return area
-end
-
-# smoothness_cost = curvature_smoothness(a)
-# println("Smoothness cost: ", smoothness_cost)
-
-
-## -------------------------------------------------------------------------------------------------------------------------------- 
-using Interpolations
-using Plots
-
-# Assuming u is defined and npts is the number of points
-# u = [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0]
-u = vec_0
-
-npts = 20
-
-# Create the interpolations
-κ_interpolation = interpolate(u[1:npts], BSpline(Linear()))
-Δ_interpolation = interpolate(u[2*npts+1:3*npts], BSpline(Linear()))
-
-extrapolate(scale(interpolate(u[1:npts], BSpline(Linear())), u[npts+1:2*npts]))
-
-# Scale the interpolations
-κ = scale(κ_interpolation, (range(u[npts+1], stop=u[2*npts], length=npts),))
-Δ = scale(Δ_interpolation, (range(u[3*npts+1], stop=u[end], length=npts),))
-
-# Print the results
-println("κ: ", κ)
-println("Δ: ", Δ)
-
-# Plot the results
-x_κ = range(u[npts+1], stop=u[2*npts], length=npts)
-y_κ = [κ(x) for x in x_κ]
-
-x_Δ = range(u[3*npts+1], stop=u[end], length=npts)
-y_Δ = [Δ(x) for x in x_Δ]
-
-plot(x_κ, y_κ, label="κ Interpolation", xlabel="x", ylabel="κ", title="κ Interpolation Plot")
-plot!(x_Δ, y_Δ, label="Δ Interpolation", xlabel="x", ylabel="Δ", title="Δ Interpolation Plot")
-
-
-## -------------------------------------------------------------------------------------------------------------------------------- 
-
-using Interpolations
-using Plots
-
-u = vec_0
-
-# κ = scale(interpolate(u[1:npts], BSpline(Linear())), u[npts+1:2*npts])
-# Δ = scale(interpolate(u[2*npts+1:3*npts], BSpline(Linear())), u[3*npts+1:end])
-
-# Define your x and y coordinates
-# x_coords = [1.0, 2.0, 30.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0, 11.0, 12.0, 13.0, 14.0, 15.0, 16.0, 17.0, 18.0, 19.0, 20.0]
-# y_coords = [2.0, 32.0, 5.0, 709.0, -11.0, 13.0, 17.0, 19.0, 23.0, 29.0, 31.0, 37.0, 41.0, 43.0, 47.0, 53.0, 59.0, 61.0, 67.0, 71.0]
-x_coords = u[1:npts]
-y_coords = u[npts+1:2*npts]
-
-
-# Create the interpolation
-interp = interpolate((sort(x_coords),), y_coords, Gridded(Linear()))
-
-# Print the interpolated values at some points
-println("Interpolated value at x = 5.5: ", interp(5.5))
-println("Interpolated value at x = 10.5: ", interp(10.5))
-
-# Plot the results
-x_range = range(minimum(x_coords), stop=maximum(x_coords), length=10000)
-y_interp = [interp(x) for x in x_range]
-
-plot(sort(x_coords), y_coords, seriestype=:scatter, label="Original Points", xlabel="x", ylabel="y", title="Linear Interpolation")
-plot!(x_range, y_interp, label="Interpolated Curve")

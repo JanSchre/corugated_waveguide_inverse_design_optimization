@@ -24,7 +24,7 @@ now = Dates.now()
 timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Global Parameters
-L = 10.0
+L = 20.0
 number_of_gridpoints_in_z = 1000
 z_values = LinRange(0, L, number_of_gridpoints_in_z)  # Create a linear range of z values
 
@@ -47,9 +47,11 @@ xΛ = [0.0, 0.01001001001001001, 0.02002002002002002, 0.03003003003003003, 0.040
 # Function to compute κ(z) and δ(z) - linear interpolation
 # Finding a seed for perfect amplitude and quadratic phase upon transmission
 # κ = linear_interpolation([0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10], [0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10]) 
-Λ = linear_interpolation([0.0, 3.0, 5.0, 10.0], 0.40.*[0.0, 3.0, 5.0, 10.0])
+# Λ = linear_interpolation([0.0, 3.0, 5.0, 10.0], 0.40.*[0.0, 3.0, 5.0, 10.0])
+Λ = linear_interpolation([0.0, 6.0, 10.0, 20.0], 0.40.*[0.0, 6.0, 10.0, 20.0])
+
 # linear chrip for Λ and flat for κ
-κ = linear_interpolation([0.0, 0.1, 0.2, 0.3, 0.5, 1.0, 3.5, 4.5, 7.0, 9, 9.5, 9.8, 10], 4.2.*[0.01, 0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.3, 0.1, 0.01]) 
+κ = linear_interpolation([0.0, 0.2, 0.4, 0.6, 1.0, 2.0, 7.0, 9.0, 14.0, 18.0, 19.0, 19.6, 20.0], 4.2.*[0.01, 0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.3, 0.1, 0.01]) 
 # Λ = linear_interpolation(xΛ, yΛ)
 
 # Frunction to compute β(z) and Λ(z) - Quadratic interpolation
@@ -360,11 +362,11 @@ function main()
         plot_input_vs_output_in_time_domain(L)
         plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L)
 
-        println("Phase of mode B at z=0 (transmission):")
-        println(angle.(B[:,1]))
-        println("-----------------------------------------------------------------------------------------------------------------")
-        println("Amplitude of mode B at z=0 (transmission):")
-        println(angle.(B[:,1]))
+        # println("Phase of mode B at z=0 (transmission):")
+        # println(angle.(B[:,1]))
+        # println("-----------------------------------------------------------------------------------------------------------------")
+        # println("Amplitude of mode B at z=0 (transmission):")
+        # println(angle.(B[:,1]))
 
     end
 end
