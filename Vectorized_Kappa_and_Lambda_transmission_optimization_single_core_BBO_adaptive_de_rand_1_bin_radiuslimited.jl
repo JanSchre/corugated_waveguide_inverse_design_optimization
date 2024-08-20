@@ -477,12 +477,17 @@ end
 
 
 function tilted_parabola_model(x, p)
-    a, b, c, theta = p
-    offset = 3
-    y = a * (x .- offset).^2 .+ b * x .+ c
-    rotation_matrix = [cos(theta) -sin(theta); sin(theta) cos(theta)]
+    # a, b, c, theta = p
+    a, b, c = p
+    # offset = 3
+    # y = a * (x .- offset).^2 .+ b * x .+ c
+    y = a * (x).^2 .+ b * x .+ c
+
+    # rotation_matrix = [cos(theta) -sin(theta); sin(theta) cos(theta)]
     coords = [x y]'
-    tilted_coords = rotation_matrix * coords
+    # tilted_coords = rotation_matrix * coords
+    tilted_coords = coords
+
     return tilted_coords[2, :]  # Return the y-coordinates after rotation
 end
 
@@ -508,10 +513,15 @@ function objective_transmission(u, p) # u = vec_0 befor x0
     sampled_y = unwrap(angle.(t)) #tilted_y[sample_indices]
    
     # Initial parameter guesses
-    p0 = [3, 0.0, 0.0, 0.0]
+    # p0 = [3, 0.0, 0.0, 0.0]
+    p0 = [3, 0.0, 0.0]
 
-    lower_p_bounds = [-Inf, 0, -Inf, -1]
-    upper_p_bounds = [Inf, 0, Inf, 1]
+
+    # lower_p_bounds = [-Inf, 0, -Inf, -1]
+    # upper_p_bounds = [Inf, 0, Inf, 1]
+    lower_p_bounds = [-Inf, -Inf, -Inf]
+    upper_p_bounds = [Inf, Inf, Inf]
+
 
     # Perform the fit
     fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0, lower = lower_p_bounds, upper = upper_p_bounds)
