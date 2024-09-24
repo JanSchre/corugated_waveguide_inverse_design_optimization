@@ -26,7 +26,7 @@ timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Global Parameters
 # L = 20
-L = 189.52 # [micrometer]
+L = 189.52e-6 # [m]
 number_of_gridpoints_in_z = 1000
 z_values = LinRange(0, L, number_of_gridpoints_in_z)  # Create a linear range of z values
 
@@ -50,11 +50,11 @@ z_values = LinRange(0, L, number_of_gridpoints_in_z)  # Create a linear range of
 # Λ = linear_interpolation([0.0, 3.0, 5.0, 10.0], 0.40.*[0.0, 3.0, 5.0, 10.0])
 # Λ = linear_interpolation([0.0, 6.0, 10.0, 20.0], 0.40.*[0.0, 6.0, 10.0, 20.0])
 # FP-cavity 63
-Λ = linear_interpolation([0.0, L], [pi/0.5,pi/0.5]) # [1/micrometer]
+Λ = linear_interpolation([0.0, L], [pi/0.5e-6,pi/0.5e-6]) # [1/m]
 
 # Simulating FP-cavity bragg mirrots - 240924:
 # κ = linear_interpolation([0.0, 2.76e-6, 184e-6+2.76e-6, 184e-6+2.76e-6+2.76e-6],[0.0, 9.019e4, 9.019e4, 0.0]) 
-κ = linear_interpolation([0.0, L],[90186e-6, 90186e-6]) # [1/micrometer] 
+κ = linear_interpolation([0.0, L],[9.0186e4, 9.0186e4]) # [1/m] 
 
 # linear chrip for Λ and flat for κ
 # κ = linear_interpolation([0.0, 0.2, 0.4, 0.6, 1.0, 2.0, 7.0, 9.0, 14.0, 18.0, 19.0, 19.6, 20.0], 4.2.*[0.01, 0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.3, 0.1, 0.01]) 
@@ -64,15 +64,21 @@ z_values = LinRange(0, L, number_of_gridpoints_in_z)  # Create a linear range of
 # κ = QuadraticInterpolation([0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10], [2.2, 2.4, 2.5, 3, 3.5, 5.3, 6.1], extrapolate=true) 
 # Λ = QuadraticInterpolation([0.0, 3.0, 5.0, 10.0], [0, -0.5, -3, 3], extrapolate=true)
 
-δ₀ = LinRange(1.520, 1.600, 1000) # [micrometer]
-δ = δ₀ .- Λ.(z_values)
+# δ₀ = LinRange(1520e-9, 1600e-9, 1000) # [m]
+# δ₀ = LinRange(-3, 3, 1000) # [a.u.]
+# δ = δ₀ .- Λ.(z_values) # Achtung δ₀ ist keine Wellenlaenge hier sondern braucht einheit 1/m 
+# Alternative definition of δ: δ = β - pi./Λ where β is taylor expanden around ω_0 -> δ = β_1(ω - ω_0) + ...
+β_1 = 7.002604969e-9 # [s/m] 
+f_0 = 193.519e12 # [1/s]
+ω_0 = 2pi * f_0 # [rad/s]
+ω = 2pi * 3e8./LinRange(1520e-9, 1600e-9, 1000) # [rad/s]
+δ = β_1 .* (ω .- ω_0) # [s/m] * [rad/s] ????
 
 function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 2}, p, z)
     # z = collect(LinRange(0, L, number_of_gridpoints_in_z))
     κ = p[1](z)  # kappa_z(z)  # Kappa is dynamically computed at each z
     # β = p[2](z)  # beta_z(z) 
-    Λ = p[3](z)  # Lambda_z(z)
-    
+    # Λ = p[3](z)  # Lambda_z(z)
     
     dA = @view du[:, 1]
     dB = @view du[:, 2]
@@ -80,8 +86,9 @@ function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 
     B = @view u[:, 2]
     
     # Might be improved by using matrix operations instad of two separate equations
-    @. dA = -1im * (δ₀ - Λ) * A + κ * B
-    @. dB = 1im * (δ₀ - Λ) * B + conj(κ) * A
+    # A: Reflection, B: Transmission
+    @. dA = -1im * δ * A + κ * B
+    @. dB = 1im * δ * B + conj(κ) * A
 end
 
 # Initial conditions
@@ -169,8 +176,8 @@ function plot_kappa_z(L)
     z = range(0, stop=L, length=number_of_gridpoints_in_z)
     # κz = kappa_z.(z)
     # κz = xκ
-    κz = κ.(z)
-    plt = plot(z, κz, label="κ(z)", title="Plot of κ(z) from 0 to L=$L [μm]", xlabel="z", ylabel="κ(z) [1/μm]", legend=:top, ylim=(0, 5))
+    κz = round.(κ.(z),digits = 5)
+    plt = plot(z.*1e6, κz.*1e-6, label="κ(z)", title="Plot of κ(z) from 0 to L=$(round(L*1e6, digits = 3)) [μm]", xlabel="z [μm]", ylabel="κ(z) [1/μm]", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_kappa_z_$timestamp.png")
     display(plt)
 end
@@ -180,7 +187,7 @@ function plot_delta_z(L)
     # δz = beta_z(z) - pi./Lambda_z(z)
     δz = δ
     # pretty_table(δz ,crop = :horizontal)
-    plt = plot(z, δz, label="δ(z)", title="Plot of δ(z) from 0 to L=$L [μm]", xlabel="z [μm]", ylabel="δ(z) [1/μm]", legend=:top)
+    plt = plot(z*1e6, δz*1e-6, label="δ(z)", title="Plot of δ(z) from 0 to L=$(round(L*1e6, digits = 3)) [μm]", xlabel="z [μm]", ylabel="δ(z) [1/μm]", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_delta_z_$timestamp.png")
     display(plt)
 end
@@ -191,7 +198,7 @@ function plot_Lambda_z(L)
     # Λz = pi./xΔ
     Λz = Λ.(z)
     # pretty_table(Λz ,crop = :horizontal)
-    plt = plot(z, round.(Λz, digits=4), label="Λ(z)", title="Plot of Λ(z) from 0 to L=$L [μm]", xlabel="z [μm]", ylabel="Λ(z) [1/μm]", legend=:top)
+    plt = plot(z*1e6, round.(Λz*1e-6, digits=4), label="Λ(z)", title="Plot of Λ(z) from 0 to L=$(round(L*1e6, digits = 3)) [μm]", xlabel="z [μm]", ylabel="Λ(z) [1/μm]", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_Lambda_z_$timestamp.png")
     display(plt)
 end
@@ -200,7 +207,7 @@ function plot_beta_z(L)
     z = range(0, stop=L, length=number_of_gridpoints_in_z)
     # βz = beta_z(z)
     βz = δ₀ # Adapted naming from thibaults optimization code
-    plt = plot(z, βz, label="β(z)", title="Plot of β(z) from 0 to L=$L [μm]", xlabel="z [μm]", ylabel="β(z) [1/μm]", legend=:top)
+    plt = plot(z*1e6, βz*1e-6, label="β(z)", title="Plot of input freqs. β(z) from 0 to L=$(round(L*1e6, digits = 3)) [μm]", xlabel="z [μm]", ylabel="β(z) [1/μm]", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_beta_z_$timestamp.png")
     display(plt)
 end
@@ -209,7 +216,7 @@ function plot_amplitude_reflectivity_over_delta(L)
    
     r, A, B = get_r_of_mode_a(δ, L) # Vector{ComplexF64}(2000,)
     
-    plt1 = plot(δ₀, abs.(r[:,1,2]), label="Amp_R(δ)", title="Amplitude of mode A at z=0 (reflection)", xlabel="δ₀", ylabel="Amplitude of R", legend=:top)
+    plt1 = plot(δ₀*1e6, abs.(r[:,1,2]), label="Amp_R(δ)", title="Amplitude of mode A at z=0 (reflection)", xlabel="δ₀ in [μm]", ylabel="Amplitude of R", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_reflectivity_over_delta_$timestamp.png")
     display(plt1)
     # plt2 = plot(δ[:,1], abs.(r[:,2,1]).^2, label="R^2(δ)", title="Amplitude^2 of mode B over δ at z=0", xlabel="δ", ylabel="|R|^2", legend=:top)
@@ -236,8 +243,8 @@ function plot_phase_reflectivity_over_delta(L)
 
     r, A, B = get_r_of_mode_a(δ, L)
     phase_r = angle.(r) # (1001, 2, number_of_gridpoints_in_z + 1)
-    plt = plot(δ₀, phase_r[:,1,2], label="Φ_R(δ)", title="Phase of mode A at z=0 (reflection)", xlabel="δ₀", ylabel="Phase Φ from R", legend=:top) # phase_r[:,1,1] is the phase of mode A at z=2
-    plot!(δ₀, unwrap(phase_r[:,1,2]), label="unwrapped Φ_R(δ)")
+    plt = plot(δ₀*1e6, phase_r[:,1,2], label="Φ_R(δ)", title="Phase of mode A at z=0 (reflection)", xlabel="δ₀ in [μm]", ylabel="Phase Φ from R", legend=:top) # phase_r[:,1,1] is the phase of mode A at z=2
+    plot!(δ₀*1e6, unwrap(phase_r[:,1,2]), label="unwrapped Φ_R(δ)")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_phase_reflectivity_over_delta_$timestamp.png")
     display(plt)
 end
