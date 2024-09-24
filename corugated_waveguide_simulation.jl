@@ -70,9 +70,11 @@ z_values = LinRange(0, L, number_of_gridpoints_in_z)  # Create a linear range of
 # Alternative definition of δ: δ = β - pi./Λ where β is taylor expanden around ω_0 -> δ = β_1(ω - ω_0) + ...
 β_1 = 7.002604969e-9 # [s/m] 
 f_0 = 193.519e12 # [1/s]
+λ_range = LinRange(1520e-9, 1600e-9, 1000) # [m] 
 ω_0 = 2pi * f_0 # [rad/s]
-ω = 2pi * 3e8./LinRange(1520e-9, 1600e-9, 1000) # [rad/s]
-δ = β_1 .* (ω .- ω_0) # [s/m] * [rad/s] ????
+c = 3e8
+ω_range = 2pi * c./λ_range # [rad/s]
+δ = β_1 .* (ω_range .- ω_0) # [s/m] * [rad/s] = [1/m] detuning parameter
 
 function coupled_mode_equations!(du::Array{ComplexF64, 2}, u::Array{ComplexF64, 2}, p, z)
     # z = collect(LinRange(0, L, number_of_gridpoints_in_z))
@@ -198,16 +200,15 @@ function plot_Lambda_z(L)
     # Λz = pi./xΔ
     Λz = Λ.(z)
     # pretty_table(Λz ,crop = :horizontal)
-    plt = plot(z*1e6, round.(Λz*1e-6, digits=4), label="Λ(z)", title="Plot of Λ(z) from 0 to L=$(round(L*1e6, digits = 3)) [μm]", xlabel="z [μm]", ylabel="Λ(z) [1/μm]", legend=:top)
+    plt = plot(z*1e6, round.(Λz*1e-6, digits=4), label="Λ(z)", title="corugation wavenumber Λ(z) from 0 to L=$(round(L*1e6, digits = 3)) [μm]", xlabel="z [μm]", ylabel="Λ(z) [1/μm]", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_Lambda_z_$timestamp.png")
     display(plt)
 end
 
 function plot_beta_z(L)
-    z = range(0, stop=L, length=number_of_gridpoints_in_z)
+    # z = range(0, stop=L, length=number_of_gridpoints_in_z)
     # βz = beta_z(z)
-    βz = δ₀ # Adapted naming from thibaults optimization code
-    plt = plot(z*1e6, βz*1e-6, label="β(z)", title="Plot of input freqs. β(z) from 0 to L=$(round(L*1e6, digits = 3)) [μm]", xlabel="z [μm]", ylabel="β(z) [1/μm]", legend=:top)
+    plt = histogram(collect(λ_range).* 1e9, titel = "distribution of input wavelengths" ,bins = 10, xlabel="λ [nm]", ylabel = "count", legend=:top)
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_beta_z_$timestamp.png")
     display(plt)
 end
@@ -357,6 +358,29 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L) # B is th
     plt = heatmap(sort!(sol.t), sort!(real.(δ₀)), unwrap(angle.(B),dims=2), ylabel="δ", xlabel="z", title="Unwrapped Transmission Φ_B")
     savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\heatmap_over_z_and_δ_for_unwrapped_transmisson_phase_$timestamp.png")
     display(plt)
+end
+
+function plot_expected_wavelength_dependent_decay_times_in_fp_cavity(L)
+   
+    r, A, B = get_r_of_mode_a(δ, L) # Vector{ComplexF64}(2000,)
+    
+    plt1 = plot(f_range, abs2.(A[:,end]).^0.1, label="t=0.1T_R", title="Reflectivity at the mirror surface after different #roundtrips", xlabel="δ₀ in [μm]", ylabel="Amplitude", legend=:top) #abs2.(A[:,end]) equivalent to abs.(A[:,end].*A[:,end]))
+    plot!(f_range, abs2.(A[:,end]).^1, label="t=1T_R")
+    plot!(f_range, abs2.(A[:,end]).^10, label="t=10T_R")
+    plot!(f_range, abs2.(A[:,end]).^100, label="t=100T_R")
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_amplitude_after_different_amount_of_roundtrips_$timestamp.png")
+    display(plt1)
+
+    k_of_ω_expected_t_01 = (-1 / 0.1) .* log.(abs2.(A[:,end]) .^ 0.1)
+    k_of_ω_expected_t_1 = (-1 / 1) .* log.(abs2.(A[:,end]) .^ 1)
+    k_of_ω_expected_t_10 = (-1 / 10) .* log.(abs2.(A[:,end]) .^ 10)
+    k_of_ω_expected_t_100 = (-1 / 100) .* log.(abs2.(A[:,end]) .^ 100)
+    plt2 = plot(ω_range, k_of_ω_expected_t_01, label="t=0.1T_R", title="expected wavelength dependence of lifetimes in the FP-cavity", xlabel="ω", ylabel="k(ω)", legend=:top)
+    plot!(ω_range, k_of_ω_expected_t_1, label="t=1T_R")
+    plot!(ω_range, k_of_ω_expected_t_10, label="t=10T_R")
+    plot!(ω_range, k_of_ω_expected_t_100, label="t=100T_R")
+    savefig("D:\\Documents\\CFEL\\Masterthesis\\Local Code\\Plots\\plot_expected_wavelength_dependence_of_lifetimes_$timestamp.png")
+    display(plt2)
 end
 
 
