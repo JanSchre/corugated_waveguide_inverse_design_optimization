@@ -361,7 +361,6 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L) # B is th
 end
 
 function plot_expected_wavelength_dependent_decay_times_in_fp_cavity(L)
-   
     r, A, B = get_r_of_mode_a(δ, L) # Vector{ComplexF64}(2000,)
     
     plt1 = plot(f_range, abs2.(A[:,end]).^0.1, label="t=0.1T_R", title="Reflectivity at the mirror surface after different #roundtrips", xlabel="δ₀ in [μm]", ylabel="Amplitude", legend=:top) #abs2.(A[:,end]) equivalent to abs.(A[:,end].*A[:,end]))
@@ -375,7 +374,7 @@ function plot_expected_wavelength_dependent_decay_times_in_fp_cavity(L)
     k_of_ω_expected_t_1 = (-1 / 1) .* log.(abs2.(A[:,end]) .^ 1)
     k_of_ω_expected_t_10 = (-1 / 10) .* log.(abs2.(A[:,end]) .^ 10)
     k_of_ω_expected_t_100 = (-1 / 100) .* log.(abs2.(A[:,end]) .^ 100)
-    plt2 = plot(ω_range, k_of_ω_expected_t_01, label="t=0.1T_R", title="expected wavelength dependence of lifetimes in the FP-cavity", xlabel="ω", ylabel="k(ω)", legend=:top)
+    plt2 = plot(ω_range, k_of_ω_expected_t_01, label="t=0.1T_R", title="res. widths(ω) in FPcav - identical mirrors, no chirp", xlabel="ω", ylabel="k(ω)", legend=:top)
     plot!(ω_range, k_of_ω_expected_t_1, label="t=1T_R")
     plot!(ω_range, k_of_ω_expected_t_10, label="t=10T_R")
     plot!(ω_range, k_of_ω_expected_t_100, label="t=100T_R")
@@ -400,6 +399,9 @@ function main()
         plot_amplitude_after_transmission(L)
         plot_input_vs_output_in_time_domain(L)
         plot_heatmap_over_z_and_δ_for_transmission_and_reflection(L)
+
+        # simulating FP-cavity bragg mirrors
+        plot_expected_wavelength_dependent_decay_times_in_fp_cavity(L)
 
         # println("Phase of mode B at z=0 (transmission):")
         # println(angle.(B[:,1]))

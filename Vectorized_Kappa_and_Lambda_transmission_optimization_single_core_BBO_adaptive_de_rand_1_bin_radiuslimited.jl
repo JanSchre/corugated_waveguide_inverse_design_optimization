@@ -3,7 +3,7 @@ using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/200824_test/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/011024_test/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
@@ -23,7 +23,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 100 # seconds
+const max_time_optim = 1000 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 # Load the optimization parameters
@@ -179,10 +179,15 @@ function eval_reflection(u, p) # u = x0 = vec_0
     x_knots_Δ = sort(u[2*npts+1:3*npts])
     y_knots_Δ = u[3*npts+1:end]
 
-    print("size u: ", size(u))
+    # print("size u: ", size(u))
 
     # Create the interpolation objects using Gridded interpolation
     κ_interp = interpolate((x_knots_κ,), y_knots_κ, Gridded(Linear()))
+    # println("size x_knots_κ: ", size(x_knots_κ))
+    # println("size y_knots_κ: ", size(y_knots_κ))
+    # println("size x_knots_Δ: ", size(x_knots_Δ))
+    # println("size y_knots_Δ: ", size(y_knots_Δ))
+
     Δ_interp = interpolate((x_knots_Δ,), y_knots_Δ, Gridded(Linear()))
 
     # Define the range for interpolation
@@ -366,7 +371,9 @@ function objective_reflection(u, p)
 
     # lower_p_bounds = [-Inf, 0, -Inf, -1]
     # upper_p_bounds = [Inf, 0, Inf, 1]
-    lower_p_bounds = [-Inf, -Inf, -Inf]
+    # lower_p_bounds = [-Inf, -Inf, -Inf] # no constrain. parabola can be downward facing
+    # upper_p_bounds = [Inf, Inf, Inf]
+    lower_p_bounds = [0.1, -Inf, -Inf] # constrain parabola to be upward facing
     upper_p_bounds = [Inf, Inf, Inf]
 
     # Perform the fit
@@ -708,14 +715,14 @@ else
 
     # Seed for perfect amplitude and quadratic phase upon transmission
     # κ = linear_interpolation([0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10], [0.0, 0.5, 1.0, 3.5, 4.5, 7.0, 10]) 
-    Λ_initial_interp = linear_interpolation([0.0, 6.0, 10.0, 20.0], 0.40.*[0.0, 6.0, 10.0, 20.0])
+    # Λ_initial_interp = linear_interpolation([0.0, 6.0, 10.0, 20.0], 0.40.*[0.0, 6.0, 10.0, 20.0])
     # linear chrip for Λ and flat for κ with fading
-    κ_initial_interp = linear_interpolation([0.0, 0.2, 0.4, 0.6, 1.0, 2.0, 7.0, 9.0, 14.0, 18.0, 19.0, 19.6, 20.0], 4.2.*[0.01, 0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.3, 0.1, 0.01]) 
+    # κ_initial_interp = linear_interpolation([0.0, 0.2, 0.4, 0.6, 1.0, 2.0, 7.0, 9.0, 14.0, 18.0, 19.0, 19.6, 20.0], 4.2.*[0.01, 0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.3, 0.1, 0.01]) 
     # vec_κ = vcat(LinRange(0,L,npts), [κ_initial_interp(x) for x in LinRange(0,L,npts)]) # linear initial xκ, linear initial yκ
-    vec_Δ = vcat([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0], [0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]) # linear initial xκ, linear initial yκ
+    vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, L, npts))) # linear initial xκ, linear initial yκ
     # xκ = zeros(npts)
     # vec_Δ = vcat(LinRange(0,L,npts), [Λ_initial_interp(x) for x in LinRange(0,L,npts)]) # linear initial xκ, and lower slope linear yΔ - corrsponds to linear chirp in the corrugation
-    vec_κ = vcat([0.0, 1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0], 4.2.*[0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.3, 0.2, 0.1]) # linear initial xκ, and lower slope linear yΔ - corrsponds to linear chirp in the corrugation
+    vec_κ = vcat(collect(LinRange(0, L, npts)), 4.2.*[0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.3, 0.2, 0.1]) # linear initial xκ, and lower slope linear yΔ - corrsponds to linear chirp in the corrugation
 
     # npts_half = Int(npts * 0.5)
     # xΔ[1:npts_half-5] .= 1.0
