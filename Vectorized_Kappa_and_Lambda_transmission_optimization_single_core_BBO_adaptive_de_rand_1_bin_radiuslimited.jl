@@ -3,7 +3,7 @@ using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/011024_test/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/091024_stretching_soliton/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
@@ -15,7 +15,7 @@ function ensure_plots_folder_exists(path)
     end
 end
 
-# Ensure the plots folder existsF
+# Ensure the plots folder exists
 ensure_plots_folder_exists(plots_folder_path)
 
 # Get the current date and time
@@ -23,7 +23,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 1000 # seconds
+const max_time_optim = 100 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 # Load the optimization parameters
@@ -768,10 +768,10 @@ lb[3*npts] = L
 ub[3*npts] = L
 
 # Sovle optimization problem
-println("Solving optimization problem on REFLECTION")
-prob_optim = OptimizationProblem(objective_reflection, vec_0, p, lb=lb, ub=ub)
-# println("Solving optimization problem on TRANSMISSION")
-# prob_optim =OptimizationProblem(objective_transmission, vec_0, p, lb=lb, ub=ub)
+# println("Solving optimization problem on REFLECTION")
+# prob_optim = OptimizationProblem(objective_reflection, vec_0, p, lb=lb, ub=ub)
+println("Solving optimization problem on TRANSMISSION")
+prob_optim =OptimizationProblem(objective_transmission, vec_0, p, lb=lb, ub=ub)
 sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
 
 
