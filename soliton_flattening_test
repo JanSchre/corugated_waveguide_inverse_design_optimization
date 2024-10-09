@@ -38,3 +38,8 @@ y_cropped_manually_dB[end-999:end] = y_sech2_dB[end-999:end]
 plt = plot(x, y_sech2_dB, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm]" , legend=:topright)
 plot!(x, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
 display(plt)
+
+# Plot the soliton pulse
+plt = plot(x, 10.0.^(y_sech2_dB / 10.0), label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm]" , legend=:topright)
+plot!(x, 10.0.^(y_cropped_manually_dB / 10.0), label="Smoothed Cropped Soliton")
+display(plt)

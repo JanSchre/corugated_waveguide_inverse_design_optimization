@@ -1,5 +1,19 @@
 using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations,CSV ,DataFrames
 using Optimization, OptimizationBBO, LsqFit
+using SpecialFunctions, Plots
+using Statistics: mean
+using ImageFiltering
+
+
+
+
+
+
+
+
+
+
+
 
 # Define the path to the folder where all plots will be saved
 # local path
@@ -29,7 +43,7 @@ const npts = 10
 # Load the optimization parameters
 load_optimization_parameters = false
 csv_file_path_optimized_corrugation_parameters = raw"D:\Documents\CFEL\Masterthesis\Local Code\Plots\optimization intermediat steps\130824_transmission_quadratic_phase_perfect_transmission\results_optimized_parameters.csv"
- 
+
 
 # Range of detunings to covers
 const δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
@@ -58,6 +72,62 @@ u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
 u0[:, 1] .= 0.0
 u0[:, 2] .= 1.0
 
+
+
+
+################################################################################################################
+
+function sech2(x, x0, fwhm, amplitude)
+    return amplitude ./ cosh.(1.76 .* (x .- x0) ./ fwhm).^2
+end
+
+function sech2_dB(x, x0, fwhm, amplitude)
+    return 10 .* log10.(sech2(x, x0, fwhm, amplitude))
+end
+
+
+# Create an array of x values
+# x = collect(range(1.7e14, stop=2.1e14, length=10000))
+x = collect(collect(-3:0.05:3))
+
+
+# Calculate the soliton pulse for these x values
+y_sech2_dB = sech2_dB(x, 1.90419764e14, 4.30812004e12, 2.27482868e-02)
+y_cropped_manually_dB = copy(y_sech2_dB)
+
+# Define the threshold
+max_dB_reduction = 10
+threshold = maximum(y_sech2_dB) - max_dB_reduction
+
+# Use boolean indexing to set all values above the threshold
+y_cropped_manually_dB[y_cropped_manually_dB .> threshold] .= threshold
+
+# Apply Gaussian filtering
+# sigma = 300.0
+sigma = 0
+
+window = Kernel.gaussian((sigma,))
+y_cropped_manually_dB = imfilter(y_cropped_manually_dB, window)
+
+# Restore the outermost 10% of the values
+outermost_part_index = Int(round(length(y_cropped_manually_dB) * 0.1))
+y_cropped_manually_dB[1:outermost_part_index] = y_sech2_dB[1:outermost_part_index]
+y_cropped_manually_dB[end-outermost_part_index-1:end] = y_sech2_dB[end-outermost_part_index-1:end]
+
+# Plot the soliton pulse
+plt = plot(x, y_sech2_dB, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm]" , legend=:topright)
+plot!(x, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
+display(plt)
+
+# Plot the soliton pulse
+plt = plot(x, 10.0.^(y_sech2_dB / 10.0), label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm]" , legend=:topright)
+plot!(x, 10.0.^(y_cropped_manually_dB / 10.0), label="Smoothed Cropped Soliton")
+display(plt)
+
+################################################################################################################
+
+
+
 ## Amplitude_target
 ## Flat band
 # amplitude_target = abs.(collect(-3:0.05:3)) .< 3.1
@@ -69,7 +139,7 @@ u0[:, 2] .= 1.0
 # amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
 # amplitude_target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
 ## Flattened Soliton
-#
+amplitude_target = y_cropped_manually_dB
 
 ## Phase_target
 ## quadratic phase
