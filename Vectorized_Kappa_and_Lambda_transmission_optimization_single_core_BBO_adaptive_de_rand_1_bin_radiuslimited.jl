@@ -3,7 +3,7 @@ using Optimization, OptimizationBBO, LsqFit
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/091024_stretching_soliton/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/091024_perfect_transmission_quadratic_phase_1000s/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
@@ -23,7 +23,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 100 # seconds
+const max_time_optim = 1000 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 # Load the optimization parameters
@@ -373,7 +373,7 @@ function objective_reflection(u, p)
     # upper_p_bounds = [Inf, 0, Inf, 1]
     # lower_p_bounds = [-Inf, -Inf, -Inf] # no constrain. parabola can be downward facing
     # upper_p_bounds = [Inf, Inf, Inf]
-    lower_p_bounds = [0.1, -Inf, -Inf] # constrain parabola to be upward facing
+    lower_p_bounds = [0.5, -Inf, -Inf] # constrain parabola to be upward facing
     upper_p_bounds = [Inf, Inf, Inf]
 
     # Perform the fit
@@ -529,7 +529,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
 
     # lower_p_bounds = [-Inf, 0, -Inf, -1]
     # upper_p_bounds = [Inf, 0, Inf, 1]
-    lower_p_bounds = [-Inf, -Inf, -Inf]
+    lower_p_bounds = [0.5, -Inf, -Inf]
     upper_p_bounds = [Inf, Inf, Inf]
 
 
