@@ -1,0 +1,40 @@
+using SpecialFunctions, Plots, FFTW
+using Statistics: mean
+using ImageFiltering
+
+function sech2(x, x0, fwhm, amplitude)
+    return amplitude ./ cosh.(1.76 .* (x .- x0) ./ fwhm).^2
+end
+
+function sech2_dB(x, x0, fwhm, amplitude)
+    return 10 .* log10.(sech2(x, x0, fwhm, amplitude))
+end
+
+
+# Create an array of x values
+x = collect(range(1.7e14, stop=2.1e14, length=10000))
+
+# Calculate the soliton pulse for these x values
+y_sech2_dB = sech2_dB(x, 1.90419764e14, 4.30812004e12, 2.27482868e-02)
+y_cropped_manually_dB = copy(y_sech2_dB)
+
+# Define the threshold
+max_dB_reduction = 10
+threshold = maximum(y_sech2_dB) - max_dB_reduction
+
+# Use boolean indexing to set all values above the threshold
+y_cropped_manually_dB[y_cropped_manually_dB .> threshold] .= threshold
+
+# Apply Gaussian filtering
+sigma = 300.0
+window = Kernel.gaussian((sigma,))
+y_cropped_manually_dB = imfilter(y_cropped_manually_dB, window)
+
+# Restore the outermost 1000 values
+y_cropped_manually_dB[1:1000] = y_sech2_dB[1:1000]
+y_cropped_manually_dB[end-999:end] = y_sech2_dB[end-999:end]
+
+# Plot the soliton pulse
+plt = plot(x, y_sech2_dB, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm]" , legend=:topright)
+plot!(x, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
+display(plt)

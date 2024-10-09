@@ -23,7 +23,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 1000 # seconds
+const max_time_optim = 100 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 # Load the optimization parameters
@@ -60,7 +60,7 @@ u0[:, 2] .= 1.0
 
 ## Amplitude_target
 ## Flat band
-amplitude_target = abs.(collect(-3:0.05:3)) .< 3.1
+# amplitude_target = abs.(collect(-3:0.05:3)) .< 3.1
 ## One bandgap
 # amplitude_target = abs.(collect(-3:0.05:3)) .< 1.0
 ## Two bandgaps
@@ -68,6 +68,8 @@ amplitude_target = abs.(collect(-3:0.05:3)) .< 3.1
 ## Three bandgaps
 # amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
 # amplitude_target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
+## Flattened Soliton
+#
 
 ## Phase_target
 ## quadratic phase
@@ -547,7 +549,9 @@ function objective_transmission(u, p) # u = vec_0 befor x0
     objective_function_value_diff_to_amplitude_target = sum(abs2.(abs2.(t) .- amplitude_target))
     
     # Calculate the difference between the current unwrapped phase without tilt (removed via fitting) and offset and the target phase
-    objective_function_value_diff_to_phase_target = sum(abs2.(unwrap(angle.(t)) .- fitted_phase_target))
+    # objective_function_value_diff_to_phase_target = sum(abs2.(unwrap(angle.(t)) .- fitted_phase_target))
+    # For Soliton flattening we do not care about the phase for now!
+    objective_function_value_diff_to_phase_target = 0.0 # For Soliton flattening we do not care about the phase for now!
     
     # Objective function smoothness condition
     # smoothness condition V1 w2 ~ 0.25
@@ -634,13 +638,13 @@ function objective_transmission(u, p) # u = vec_0 befor x0
 
         # Print current cost function values
         println("objective_function_value_diff_to_amplitude_target: ", objective_function_value_diff_to_amplitude_target, " w_amp_diff: ", w_amp_diff, " total: ", w_amp_diff*objective_function_value_diff_to_amplitude_target)
-        println("objective_function_value_diff_to_phase_target: ", objective_function_value_diff_to_phase_target, " w_phase_diff: ", w_phase_diff, " total: ", w_phase_diff*objective_function_value_diff_to_phase_target)
+        println("NOT INCLUDED ATM!!!! : objective_function_value_diff_to_phase_target: ", objective_function_value_diff_to_phase_target, " w_phase_diff: ", w_phase_diff, " total: ", w_phase_diff*objective_function_value_diff_to_phase_target)
         # println("NOT INCLUDED ATM!!!! : objective_function_value_smoothness_condition: ", objective_function_value_smoothness_condition, " w_smooth: ", w_smooth, " total: ", w_smooth*objective_function_value_smoothness_condition)
     end
 
 
     # Cost function maybe pearson correlation instead of abs2 eucledian distance
-    return w_amp_diff*objective_function_value_diff_to_amplitude_target + w_phase_diff*objective_function_value_diff_to_phase_target  # + w_smooth*objective_function_value_smoothness_condition 
+    return w_amp_diff*objective_function_value_diff_to_amplitude_target #+ w_phase_diff*objective_function_value_diff_to_phase_target  # + w_smooth*objective_function_value_smoothness_condition 
 end
 
 
