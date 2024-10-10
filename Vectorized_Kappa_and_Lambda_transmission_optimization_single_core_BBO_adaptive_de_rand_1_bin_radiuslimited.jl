@@ -38,6 +38,7 @@ csv_file_path_optimized_corrugation_parameters = raw"D:\Documents\CFEL\Masterthe
 
 # Range of detunings to covers
 const δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
+const ω_in = collect(range(1.5e14, stop=2.1e14, length=121)) # Frequency range for the input pulse
 
 # Length of the waveguide
 const L = 20.0
@@ -75,12 +76,6 @@ end
 function sech2_dB(x, x0, fwhm, amplitude)
     return 10 .* log10.(sech2(x, x0, fwhm, amplitude))
 end
-
-
-# Create an array of x values
-ω_in = collect(range(1.7e14, stop=2.1e14, length=121))
-# x = collect(collect(-3:0.05:3))
-
 
 # Calculate the soliton pulse for these x values
 y_sech2_dB = sech2_dB(ω_in, 1.90419764e14, 4.30812004e12, 2.27482868e-02)
