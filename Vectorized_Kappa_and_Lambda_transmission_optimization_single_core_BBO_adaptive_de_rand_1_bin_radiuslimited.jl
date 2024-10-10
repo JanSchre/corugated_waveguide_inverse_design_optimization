@@ -26,7 +26,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 500 # seconds
+const max_time_optim = 200 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 # Load the optimization parameters
@@ -274,7 +274,7 @@ function eval_reflection(u, p) # u = x0 = vec_0
     prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
 
     # Only evaluate the solution a 0 and L (we only need the initial and final values)
-    sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan, maxiters=10000)
+    sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-2, abstol=1e-2, saveat=prob_coupled_modes.tspan, maxiters=10000)
 
     # Transmission and reflection coefficients
     # t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2]  
@@ -332,7 +332,7 @@ function get_A_and_B(p)
 
     # prob = ODEProblem(coupled_mode_equations!, u0, (0, L), p)
     prob_coupled_modes_all_z = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), p)
-    sol_coupled_modes_all_z = solve(prob_coupled_modes_all_z, RK4(), reltol=1e-6, abstol=1e-6, saveat=L/number_of_gridpoints_in_z_for_heatmap)
+    sol_coupled_modes_all_z = solve(prob_coupled_modes_all_z, RK4(), reltol=1e-2, abstol=1e-2, saveat=L/number_of_gridpoints_in_z_for_heatmap)
 
     u = sol_coupled_modes_all_z.u
     u = cat(u..., dims=3)
@@ -479,7 +479,7 @@ function objective_reflection(u, p)
     
     
     # Plot intermediate steps of the optimization
-    if i % 1000 == 0
+    if i % 100 == 0
 
         # println("Maximum consecutive difference angle.(r): ", max_consecutive_difference(angle.(r)))  
         # println("Maximum consecutive difference unwrap(angle.(r)): ", max_consecutive_difference(unwrap(angle.(r))))
@@ -640,7 +640,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
     
     
     # Plot intermediate steps of the optimization
-    if i % 1000 == 0
+    if i % 100 == 0
 
         # println("Maximum consecutive difference angle.(t): ", max_consecutive_difference(angle.(t)))  
         # println("Maximum consecutive difference unwrap(angle.(t)): ", max_consecutive_difference(unwrap(angle.(t))))
