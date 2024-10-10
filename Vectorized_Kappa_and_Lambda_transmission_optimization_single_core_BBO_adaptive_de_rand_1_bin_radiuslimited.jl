@@ -713,7 +713,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
 end
 
 
-function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is the transmitted mode A the reflected mode
+function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is the transmitted mode A the reflected mode B[:, end]) -> before transmission B[:, 1] -> after transmission
     A, B = get_A_and_B(p)
 
     number_of_gridpoints_in_z_for_heatmap = 1000

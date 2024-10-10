@@ -6,7 +6,7 @@ using ImageFiltering
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/091024_perfect_transmission_quadratic_phase_1000s_a_bigger_1/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/101024_test_soliton_stretching/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
@@ -26,7 +26,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 100 # seconds
+const max_time_optim = 0.001 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 # Load the optimization parameters
@@ -65,12 +65,6 @@ global optimized_parameters_array = [[], [], [], []]
 
 
 
-# Inintial conditions
-u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
-# For benchmarking:
-# u0 = Array{ComplexF64,2}(undef, (size(collect(LinRange(-3,3,2000)), 1), 2))
-u0[:, 1] .= 0.0
-u0[:, 2] .= 1.0
 
 
 
@@ -120,6 +114,11 @@ plt = plot(ω_in, y_sech2_dB, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel
 plot!(ω_in, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
 display(plt)
 
+# Plot the soliton pulse in dB scale over arbitrary freq values
+plt = plot(δ₀, y_sech2_dB, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm] - normalized" , legend=:topright)
+plot!(δ₀, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
+display(plt)
+
 # # Plot the soliton pulse in normal scale
 # plt = plot(xω_in, 10.0.^(y_sech2_dB / 10.0), label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm]" , legend=:topright)
 # plot!(x, 10.0.^(y_cropped_manually_dB / 10.0), label="Smoothed Cropped Soliton")
@@ -131,6 +130,27 @@ display(plt)
 
 
 
+
+# # Inintial conditions
+# u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
+# # For benchmarking:
+# # u0 = Array{ComplexF64,2}(undef, (size(collect(LinRange(-3,3,2000)), 1), 2))
+# u0[:, 1] .= 0.0
+# u0[:, 2] .= 1.0
+
+
+
+
+# Inintial conditions
+u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
+# For benchmarking:
+# u0 = Array{ComplexF64,2}(undef, (size(collect(LinRange(-3,3,2000)), 1), 2))
+u0[:, 1] .= round.(y_sech2_dB, digits=6)
+u0[:, 2] .= 1.0
+# u0[:, 2] = round.(y_sech2_dB, digits=6)
+# avoit edges to be 0 since this causes somehow NaNs in t... -> problem for fit...
+u0[1, 2] = 0.0001
+u0[end, 2] = 0.0001
 
 ## Amplitude_target
 ## Flat band
@@ -322,6 +342,8 @@ function eval_transmission(u, p) # u = vec_0 # buggs only when running whole scr
 
     # Create the ODE problem
     params = (κ_interp, Δ_interp, δ₀)
+    # plt = plot(δ₀, abs.(u0[:, 2]), label="Initial Amplitude", xlabel="δ", ylabel="Amplitude", title="Initial Amplitude")
+    # display(plt)
     prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
 
     # Only evaluate the solution a 0 and L (we only need the initial and final values)
@@ -587,7 +609,9 @@ function objective_transmission(u, p) # u = vec_0 befor x0
         p: Array - Problem parameters
         """
     t, xκ_intermediate, yκ_intermediate, xΔ_intermediate, yΔ_intermediate = eval_transmission(u, p) # κ_intermediate, Δ_intermediate are vertically concatenated. containing first their x coordinates and then their y coordinates 
-    
+    # println("size of t: ", size(t))
+    # println("t: ", t)
+
     global i += 1
     
     #Define weights for the cost functions
@@ -611,6 +635,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
 
 
     # Perform the fit
+    # println("sampled_y: ", sampled_y)
     fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0, lower = lower_p_bounds, upper = upper_p_bounds)
     fitted_params = coef(fit)
 
@@ -668,6 +693,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
 
         # print individual plots
         p1 = plot(collect(-3:0.05:3), abs2.(t) .- amplitude_target, label="Difference", legend=:outertop, title="CorruWaveOptim (BBO)  - Iter $i - Optim on transmission", xlabel="δ", ylabel="Amplitude")
+        plot!(collect(-3:0.05:3), abs2.(eval_transmission(vec_0, p)[1]), label="Initial transmission", color=:lightblue, alpha=0.5, linewidth=2)
         plot!(collect(-3:0.05:3), abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
         plot!(collect(-3:0.05:3), amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
         p2 = plot(collect(-3:0.05:3), unwrapped_phase_transmission .- fitted_phase_target, label="Difference", legend=:outertop, xlabel="δ", ylabel="Phase")
@@ -722,7 +748,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
 end
 
 
-function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is the transmitted mode A the reflected mode
+function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is the transmitted mode A the reflected mode B[:, end]) -> before transmission B[:, 1] -> after transmission
     A, B = get_A_and_B(p)
 
     number_of_gridpoints_in_z_for_heatmap = 1000
@@ -734,40 +760,47 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is th
     Δ = Δ(z_values)        # Compute detuning
 
     δ = δ₀ .- Δ   # Compute detuning
+  
+    println("size of A: ", size(A))
+    plt1 = plot(round.(abs2.(B[:, end]),digits = 5), label = "pulse before transmission", xlabel="z", ylabel="Amplitude", title="Amplitude of pulse before and after transmission") 
+    plot!(round.(abs2.(B[:, 1]),digits = 5), label = "pulse after transmission")
+    display(plt1)
+    # plt = plot(abs2.(B[:, 1]), label = "debugging_towards_real_freq_units") 
+    # display(plt)
 
-    #Amplitude
-    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(A), ylabel="δ", xlabel="z", title="Reflection |A|^2")
-    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_amplitude_$timestamp.png")
-    display(plt)
+    # #Amplitude
+    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(A), ylabel="δ", xlabel="z", title="Reflection |A|^2")
+    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_amplitude_$timestamp.png")
+    # display(plt)
 
-    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), log.(abs2.(A)), ylabel="δ", xlabel="z", title="Reflection Log(|A|^2)")
-    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_log_amplitude_$timestamp.png")
-    display(plt)
+    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), log.(abs2.(A)), ylabel="δ", xlabel="z", title="Reflection Log(|A|^2)")
+    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_log_amplitude_$timestamp.png")
+    # display(plt)
 
-    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(B), ylabel="δ", xlabel="z", title="Transmission |B|^2")
-    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_amplitude_$timestamp.png")
-    display(plt)
+    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(B), ylabel="δ", xlabel="z", title="Transmission |B|^2")
+    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_amplitude_$timestamp.png")
+    # display(plt)
 
     plt = heatmap(sort!(z_values), sort!(real.(δ₀)), log.(abs2.(B)), ylabel="δ", xlabel="z", title="Transmission Log(|B|^2)")
     savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_log_amplitude_$timestamp.png")
     display(plt)
 
-    #Phase
-    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), angle.(A), ylabel="δ", xlabel="z", title="Reflection Φ_A")
-    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
-    display(plt)
+    # #Phase
+    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), angle.(A), ylabel="δ", xlabel="z", title="Reflection Φ_A")
+    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
+    # display(plt)
 
-    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), angle.(B), ylabel="δ", xlabel="z", title="Transmission Φ_B")
-    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
-    display(plt)
+    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), angle.(B), ylabel="δ", xlabel="z", title="Transmission Φ_B")
+    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
+    # display(plt)
 
-    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), unwrap(angle.(A), dims=2), ylabel="δ", xlabel="z", title="Unwrapped Reflection Φ_A")
-    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
-    display(plt)
+    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), unwrap(angle.(A), dims=2), ylabel="δ", xlabel="z", title="Unwrapped Reflection Φ_A")
+    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
+    # display(plt)
 
-    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), unwrap(angle.(B), dims=2), ylabel="δ", xlabel="z", title="Unwrapped Transmission Φ_B")
-    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
-    display(plt)
+    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), unwrap(angle.(B), dims=2), ylabel="δ", xlabel="z", title="Unwrapped Transmission Φ_B")
+    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
+    # display(plt)
 end
 
 # Initial guess for corrugation profile for κ and Δ 
@@ -797,10 +830,14 @@ else
     # linear chrip for Λ and flat for κ with fading
     # κ_initial_interp = linear_interpolation([0.0, 0.2, 0.4, 0.6, 1.0, 2.0, 7.0, 9.0, 14.0, 18.0, 19.0, 19.6, 20.0], 4.2.*[0.01, 0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.5, 0.5, 0.3, 0.1, 0.01]) 
     # vec_κ = vcat(LinRange(0,L,npts), [κ_initial_interp(x) for x in LinRange(0,L,npts)]) # linear initial xκ, linear initial yκ
-    vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, L, npts))) # linear initial xκ, linear initial yκ
+    # vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, L, npts))) # linear initial xκ, linear initial yκ
     # xκ = zeros(npts)
     # vec_Δ = vcat(LinRange(0,L,npts), [Λ_initial_interp(x) for x in LinRange(0,L,npts)]) # linear initial xκ, and lower slope linear yΔ - corrsponds to linear chirp in the corrugation
-    vec_κ = vcat(collect(LinRange(0, L, npts)), 4.2.*[0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.3, 0.2, 0.1]) # linear initial xκ, and lower slope linear yΔ - corrsponds to linear chirp in the corrugation
+    # vec_κ = vcat(collect(LinRange(0, L, npts)), 4.2.*[0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.3, 0.2, 0.1]) # linear initial xκ, and lower slope linear yΔ - corrsponds to linear chirp in the corrugation
+
+    # Approx no corrugation as initial guess -> observe input pulse
+    vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(25, 25, npts))) # approx no corrugation for intial guess
+    vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, 0, npts))) # approx no Kappa for intial guess
 
     # npts_half = Int(npts * 0.5)
     # xΔ[1:npts_half-5] .= 1.0
