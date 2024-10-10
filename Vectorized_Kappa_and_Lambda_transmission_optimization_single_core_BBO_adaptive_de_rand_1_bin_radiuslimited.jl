@@ -6,15 +6,6 @@ using ImageFiltering
 
 
 
-
-
-
-
-
-
-
-
-
 # Define the path to the folder where all plots will be saved
 # local path
 plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/091024_perfect_transmission_quadratic_phase_1000s_a_bigger_1/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
@@ -69,7 +60,7 @@ global optimized_parameters_array = [[], [], [], []]
 u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
 # For benchmarking:
 # u0 = Array{ComplexF64,2}(undef, (size(collect(LinRange(-3,3,2000)), 1), 2))
-u0[:, 1] .= 0.0
+u0[:, 1] .= 15.0
 u0[:, 2] .= 1.0
 
 
@@ -87,12 +78,12 @@ end
 
 
 # Create an array of x values
-# x = collect(range(1.7e14, stop=2.1e14, length=10000))
-x = collect(collect(-3:0.05:3))
+ω_in = collect(range(1.7e14, stop=2.1e14, length=121))
+# x = collect(collect(-3:0.05:3))
 
 
 # Calculate the soliton pulse for these x values
-y_sech2_dB = sech2_dB(x, 1.90419764e14, 4.30812004e12, 2.27482868e-02)
+y_sech2_dB = sech2_dB(ω_in, 1.90419764e14, 4.30812004e12, 2.27482868e-02)
 y_cropped_manually_dB = copy(y_sech2_dB)
 
 # Define the threshold
@@ -103,8 +94,8 @@ threshold = maximum(y_sech2_dB) - max_dB_reduction
 y_cropped_manually_dB[y_cropped_manually_dB .> threshold] .= threshold
 
 # Apply Gaussian filtering
-# sigma = 300.0
-sigma = 0
+sigma = 3.0
+# sigma = 0
 
 window = Kernel.gaussian((sigma,))
 y_cropped_manually_dB = imfilter(y_cropped_manually_dB, window)
@@ -114,15 +105,15 @@ outermost_part_index = Int(round(length(y_cropped_manually_dB) * 0.1))
 y_cropped_manually_dB[1:outermost_part_index] = y_sech2_dB[1:outermost_part_index]
 y_cropped_manually_dB[end-outermost_part_index-1:end] = y_sech2_dB[end-outermost_part_index-1:end]
 
-# Plot the soliton pulse
-plt = plot(x, y_sech2_dB, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm]" , legend=:topright)
-plot!(x, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
+# Plot the soliton pulse in dB scale
+plt = plot(ω_in, y_sech2_dB, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm]" , legend=:topright)
+plot!(ω_in, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
 display(plt)
 
-# Plot the soliton pulse
-plt = plot(x, 10.0.^(y_sech2_dB / 10.0), label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm]" , legend=:topright)
-plot!(x, 10.0.^(y_cropped_manually_dB / 10.0), label="Smoothed Cropped Soliton")
-display(plt)
+# # Plot the soliton pulse in normal scale
+# plt = plot(xω_in, 10.0.^(y_sech2_dB / 10.0), label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm]" , legend=:topright)
+# plot!(x, 10.0.^(y_cropped_manually_dB / 10.0), label="Smoothed Cropped Soliton")
+# display(plt)
 
 ################################################################################################################
 
