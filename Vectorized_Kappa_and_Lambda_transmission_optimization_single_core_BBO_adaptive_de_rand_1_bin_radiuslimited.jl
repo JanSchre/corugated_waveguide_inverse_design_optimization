@@ -123,7 +123,7 @@ display(plt)
 
 ## Amplitude_target
 ## Flat band
-# amplitude_target = abs.(collect(range(ω_start, stop=ω_end, length=121))) .< 3.1
+amplitude_target = abs.(collect(range(ω_start, stop=ω_end, length=121))) .< 3.1
 ## One bandgap
 # amplitude_target = abs.(collect(range(ω_start, stop=ω_end, length=121))) .< 1.0
 ## Two bandgaps
@@ -132,7 +132,7 @@ display(plt)
 # amplitude_target = (abs.(ω_in .- 1) .< 0.5) .| (abs.(ω_in .+ 1) .< 0.5) .| (abs.(ω_in .+ 2.5) .< 0.5) .| (abs.(ω_in .- 2.5) .< 0.5) # four bandgaps
 # amplitude_target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
 ## Flattened Soliton
-amplitude_target = y_cropped_manually_dB
+# amplitude_target = y_cropped_manually_dB
 
 ## Phase_target
 ## quadratic phase
@@ -296,7 +296,7 @@ function eval_transmission(u, p) # u = vec_0 # buggs only when running whole scr
     Δ_interp = interpolate((x_knots_Δ,), y_knots_Δ, Gridded(Linear()))
 
     # Define the range for interpolation
-    x_range = range(1, stop=L, length=npts)
+    # x_range = range(1, stop=L, length=npts)
     # Ensure the range is compatible with the axis of the interpolation object
     # if length(x_range) != length(x_knots_κ) || length(x_range) != length(x_knots_Δ)
     #     error("The range is not compatible with the axis of the interpolation object")
@@ -314,10 +314,11 @@ function eval_transmission(u, p) # u = vec_0 # buggs only when running whole scr
     prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
 
     # Only evaluate the solution a 0 and L (we only need the initial and final values)
-    sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-2, abstol=1e-2, saveat=prob_coupled_modes.tspan, maxiters=10000)
+    sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-2, abstol=1e-2, saveat=prob_coupled_modes.tspan) #, maxiters=10000)
 
     # Transmission and reflection coefficients
     t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2] 
+    println("size of sol_coupled_modes.u: ", size(sol_coupled_modes.u))
     return t, x_knots_κ, y_knots_κ, x_knots_Δ, y_knots_Δ
 end
 
@@ -836,10 +837,10 @@ lb[3*npts] = L
 ub[3*npts] = L
 
 # Sovle optimization problem
-println("Solving optimization problem on REFLECTION")
-prob_optim = OptimizationProblem(objective_reflection, vec_0, p, lb=lb, ub=ub)
-# println("Solving optimization problem on TRANSMISSION")
-# prob_optim =OptimizationProblem(objective_transmission, vec_0, p, lb=lb, ub=ub)
+# println("Solving optimization problem on REFLECTION")
+# prob_optim = OptimizationProblem(objective_reflection, vec_0, p, lb=lb, ub=ub)
+println("Solving optimization problem on TRANSMISSION")
+prob_optim =OptimizationProblem(objective_transmission, vec_0, p, lb=lb, ub=ub)
 sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
 
 
