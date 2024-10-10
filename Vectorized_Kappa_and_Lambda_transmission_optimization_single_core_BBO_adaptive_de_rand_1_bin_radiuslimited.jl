@@ -26,7 +26,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 50 # seconds
+const max_time_optim = 500 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 # Load the optimization parameters
@@ -103,8 +103,12 @@ outermost_part_index = Int(round(length(y_cropped_manually_dB) * 0.1))
 y_cropped_manually_dB[1:outermost_part_index] = y_sech2_dB[1:outermost_part_index]
 y_cropped_manually_dB[end-outermost_part_index-1:end] = y_sech2_dB[end-outermost_part_index-1:end]
 
+# Normalize the pulse to the range [0, 1]
+y_cropped_manually_dB = (y_cropped_manually_dB .- minimum(y_sech2_dB)) ./ (maximum(y_sech2_dB) - minimum(y_sech2_dB))
+y_sech2_dB = (y_sech2_dB .- minimum(y_sech2_dB)) ./ (maximum(y_sech2_dB) - minimum(y_sech2_dB))
+
 # Plot the soliton pulse in dB scale
-plt = plot(ω_in, y_sech2_dB, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm]" , legend=:topright)
+plt = plot(ω_in, y_sech2_dB, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm] - normalized" , legend=:topright)
 plot!(ω_in, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
 display(plt)
 
