@@ -274,7 +274,7 @@ function eval_reflection(u, p) # u = x0 = vec_0
     prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
 
     # Only evaluate the solution a 0 and L (we only need the initial and final values)
-    sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-2, abstol=1e-2, saveat=prob_coupled_modes.tspan, maxiters=10000)
+    sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan, maxiters=10000)
 
     # Transmission and reflection coefficients
     # t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2]  
@@ -314,7 +314,7 @@ function eval_transmission(u, p) # u = vec_0 # buggs only when running whole scr
     prob_coupled_modes = ODEProblem{true}(coupled_mode_equations!, u0, (0.0, L), params)
 
     # Only evaluate the solution a 0 and L (we only need the initial and final values)
-    sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-4, abstol=1e-4, saveat=prob_coupled_modes.tspan, maxiters=10000)
+    sol_coupled_modes = solve(prob_coupled_modes, RK4(), reltol=1e-2, abstol=1e-2, saveat=prob_coupled_modes.tspan, maxiters=10000)
 
     # Transmission and reflection coefficients
     t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2] 
@@ -452,7 +452,8 @@ function objective_reflection(u, p)
     fitted_phase_target = tilted_parabola_model(x, fitted_params)
 
     # Objective function difference to target amplitude
-    objective_function_value_diff_to_amplitude_target = sum(abs2.(abs2.(r) .- amplitude_target))
+    # objective_function_value_diff_to_amplitude_target = sum(abs2.(abs2.(r) .- amplitude_target))
+    objective_function_value_diff_to_amplitude_target = 0
     
     # Calculate the difference between the current unwrapped phase without tilt (removed via fitting) and offset and the target phase
     objective_function_value_diff_to_phase_target = sum(abs2.(unwrap(angle.(r)) .- fitted_phase_target))
@@ -540,13 +541,13 @@ function objective_reflection(u, p)
 
         # Print current cost function values
         println("objective_function_value_diff_to_amplitude_target: ", objective_function_value_diff_to_amplitude_target, " w_amp_diff: ", w_amp_diff, " total: ", w_amp_diff*objective_function_value_diff_to_amplitude_target)
-        println("objective_function_value_diff_to_phase_target: ", objective_function_value_diff_to_phase_target, " w_phase_diff: ", w_phase_diff, " total: ", w_phase_diff*objective_function_value_diff_to_phase_target)
+        println("NOT INCLUDED ATM!!!! : objective_function_value_diff_to_phase_target: ", objective_function_value_diff_to_phase_target, " w_phase_diff: ", w_phase_diff, " total: ", w_phase_diff*objective_function_value_diff_to_phase_target)
         # println("NOT INCLUDED ATM!!!! : objective_function_value_smoothness_condition: ", objective_function_value_smoothness_condition, " w_smooth: ", w_smooth, " total: ", w_smooth*objective_function_value_smoothness_condition)
     end
 
 
     # Cost function maybe pearson correlation instead of abs2 eucledian distance
-    return w_amp_diff*objective_function_value_diff_to_amplitude_target + w_phase_diff*objective_function_value_diff_to_phase_target  # + w_smooth*objective_function_value_smoothness_condition 
+    return w_amp_diff*objective_function_value_diff_to_amplitude_target # + w_phase_diff*objective_function_value_diff_to_phase_target  # + w_smooth*objective_function_value_smoothness_condition 
 end
 
 
@@ -814,17 +815,17 @@ lb = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
 ub = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
 # Bounds for xκ
 lb[1:npts] .= 0.0
-ub[1:npts] .= 20.0
+ub[1:npts] .= L
 # Bounds for yκ
 lb[npts+1:2*npts] .= 0.0
 ub[npts+1:2*npts] .= 3.0
 # Bounds for xΔ
 lb[2*npts+1:3*npts] .= 0.0
-ub[2*npts+1:3*npts] .= 20.0
+ub[2*npts+1:3*npts] .= L
 # Bounds for yΔ
 lb[3*npts+1:end] .= -30.0
 ub[3*npts+1:end] .= 30.0
-# Claping the x values for the first and last value in xΔ and xκ to 0 and L
+# Clamping the x values for the first and last value in xΔ and xκ to 0 and L
 lb[1] = 0.0
 ub[1] = 0.0
 lb[npts] = L
@@ -835,10 +836,10 @@ lb[3*npts] = L
 ub[3*npts] = L
 
 # Sovle optimization problem
-# println("Solving optimization problem on REFLECTION")
-# prob_optim = OptimizationProblem(objective_reflection, vec_0, p, lb=lb, ub=ub)
-println("Solving optimization problem on TRANSMISSION")
-prob_optim =OptimizationProblem(objective_transmission, vec_0, p, lb=lb, ub=ub)
+println("Solving optimization problem on REFLECTION")
+prob_optim = OptimizationProblem(objective_reflection, vec_0, p, lb=lb, ub=ub)
+# println("Solving optimization problem on TRANSMISSION")
+# prob_optim =OptimizationProblem(objective_transmission, vec_0, p, lb=lb, ub=ub)
 sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
 
 
