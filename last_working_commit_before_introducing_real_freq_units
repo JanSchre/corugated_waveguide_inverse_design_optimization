@@ -6,7 +6,7 @@ using ImageFiltering
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/091024_perfect_transmission_quadratic_phase_1000s_a_bigger_1/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/101024_test_soliton_stretching/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
 # quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
@@ -26,7 +26,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 600 # seconds
+const max_time_optim = 1000 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 # Load the optimization parameters
@@ -65,12 +65,6 @@ global optimized_parameters_array = [[], [], [], []]
 
 
 
-# Inintial conditions
-u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
-# For benchmarking:
-# u0 = Array{ComplexF64,2}(undef, (size(collect(LinRange(-3,3,2000)), 1), 2))
-u0[:, 1] .= 0.0
-u0[:, 2] .= 1.0
 
 
 
@@ -131,6 +125,16 @@ display(plt)
 
 
 
+# Inintial conditions
+u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
+# For benchmarking:
+# u0 = Array{ComplexF64,2}(undef, (size(collect(LinRange(-3,3,2000)), 1), 2))
+u0[:, 1] .= 0.0
+# u0[:, 2] .= 1.0
+u0[:, 2] = round.(y_sech2_dB, digits=6)
+# avoit edges to be 0 since this causes somehow NaNs in t... -> problem for fit...
+u0[1, 2] = 0.0001
+u0[end, 2] = 0.0001
 
 ## Amplitude_target
 ## Flat band
@@ -587,7 +591,9 @@ function objective_transmission(u, p) # u = vec_0 befor x0
         p: Array - Problem parameters
         """
     t, xκ_intermediate, yκ_intermediate, xΔ_intermediate, yΔ_intermediate = eval_transmission(u, p) # κ_intermediate, Δ_intermediate are vertically concatenated. containing first their x coordinates and then their y coordinates 
-    
+    # println("size of t: ", size(t))
+    # println("t: ", t)
+
     global i += 1
     
     #Define weights for the cost functions
@@ -611,6 +617,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
 
 
     # Perform the fit
+    # println("sampled_y: ", sampled_y)
     fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0, lower = lower_p_bounds, upper = upper_p_bounds)
     fitted_params = coef(fit)
 
@@ -624,7 +631,8 @@ function objective_transmission(u, p) # u = vec_0 befor x0
     objective_function_value_diff_to_amplitude_target = sum(abs2.(abs2.(t) .- amplitude_target))
     
     # Calculate the difference between the current unwrapped phase without tilt (removed via fitting) and offset and the target phase
-    objective_function_value_diff_to_phase_target = sum(abs2.(unwrap(angle.(t)) .- fitted_phase_target))
+    # objective_function_value_diff_to_phase_target = sum(abs2.(unwrap(angle.(t)) .- fitted_phase_target))
+    objective_function_value_diff_to_phase_target = 0
     
     # Objective function smoothness condition
     # smoothness condition V1 w2 ~ 0.25
@@ -711,13 +719,13 @@ function objective_transmission(u, p) # u = vec_0 befor x0
 
         # Print current cost function values
         println("objective_function_value_diff_to_amplitude_target: ", objective_function_value_diff_to_amplitude_target, " w_amp_diff: ", w_amp_diff, " total: ", w_amp_diff*objective_function_value_diff_to_amplitude_target)
-        println("objective_function_value_diff_to_phase_target: ", objective_function_value_diff_to_phase_target, " w_phase_diff: ", w_phase_diff, " total: ", w_phase_diff*objective_function_value_diff_to_phase_target)
+        println("NOT INCLUDED ATM!!!! : objective_function_value_diff_to_phase_target: ", objective_function_value_diff_to_phase_target, " w_phase_diff: ", w_phase_diff, " total: ", w_phase_diff*objective_function_value_diff_to_phase_target)
         # println("NOT INCLUDED ATM!!!! : objective_function_value_smoothness_condition: ", objective_function_value_smoothness_condition, " w_smooth: ", w_smooth, " total: ", w_smooth*objective_function_value_smoothness_condition)
     end
 
 
     # Cost function maybe pearson correlation instead of abs2 eucledian distance
-    return w_amp_diff*objective_function_value_diff_to_amplitude_target + w_phase_diff*objective_function_value_diff_to_phase_target  # + w_smooth*objective_function_value_smoothness_condition 
+    return w_amp_diff*objective_function_value_diff_to_amplitude_target #+ w_phase_diff*objective_function_value_diff_to_phase_target  # + w_smooth*objective_function_value_smoothness_condition 
 end
 
 
