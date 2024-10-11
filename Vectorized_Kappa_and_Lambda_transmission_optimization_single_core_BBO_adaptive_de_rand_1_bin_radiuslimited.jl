@@ -1,15 +1,14 @@
 using Dates, DifferentialEquations, Plots, LinearAlgebra, BenchmarkTools, DSP, FFTW, Interpolations,CSV ,DataFrames
 using Optimization, OptimizationBBO, LsqFit
-using SpecialFunctions, Plots
+using SpecialFunctions
 using Statistics: mean
 using ImageFiltering
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_test_soliton_stretching/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
-# plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/unwrapping_error_test"
-# quadratic_phase_optim_flat_amp_target_6000s_close_initial_conditions_26.07.24
+# plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics/"
 
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
@@ -35,14 +34,13 @@ csv_file_path_optimized_corrugation_parameters = raw"D:\Documents\CFEL\Masterthe
 
 
 # Range of detunings to covers
-const δ₀ = collect(-3:0.05:3) # Detuning (normalized units) 
+const δ₀ = collect(-3:0.05:3) # Detuningparameter [rad/um] (wave number units) 
 
 input_soliton_center_freq = 1.90419764e+14
 input_soliton_fwhm = 4.30812004e+12
 input_soliton_amp = 2.27482868e-02
 
 # Range of detunings to covers
-# const δ₀ = collect(-3:0.05:3) # Detuning (normalized units) # Detuning (normalized units) 
 const ω_start = input_soliton_center_freq - 0.1e+14
 const ω_end = input_soliton_center_freq + 0.1e+14
 const ω_in = collect(range(ω_start, stop=ω_end, length=121)) # Frequency range for the input pulse
@@ -60,15 +58,6 @@ global reflection_amplitude_and_phase_array = [[], []]
 global transmission_amplitude_and_phase_array = [[], []]
 global reflection_amplitude_and_phase_array = [[], []]
 global optimized_parameters_array = [[], [], [], []]
-
-
-
-
-
-
-
-
-
 
 
 ################################################################################################################
@@ -111,33 +100,16 @@ y_sech2_dB = (y_sech2_dB .- minimum(y_sech2_dB)) ./ (maximum(y_sech2_dB) - minim
 # Plot the soliton pulse in dB scale
 plt = plot(ω_in, y_sech2_dB, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm] - normalized" , legend=:topright)
 plot!(ω_in, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
+plot!(ω_in, y_sech2_dB .- y_cropped_manually_dB, label="Difference (filter caracteristics)")
 display(plt)
 
 # Plot the soliton pulse in dB scale over arbitrary freq values
 plt = plot(δ₀, y_sech2_dB, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm] - normalized" , legend=:topright)
 plot!(δ₀, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
+plot!(δ₀, y_sech2_dB .- y_cropped_manually_dB, label="Difference (filter caracteristics)")
 display(plt)
 
-# # Plot the soliton pulse in normal scale
-# plt = plot(xω_in, 10.0.^(y_sech2_dB / 10.0), label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm]" , legend=:topright)
-# plot!(x, 10.0.^(y_cropped_manually_dB / 10.0), label="Smoothed Cropped Soliton")
-# display(plt)
-
 ################################################################################################################
-
-
-
-
-
-
-# # Inintial conditions
-# u0 = Array{ComplexF64,2}(undef, (size(collect(-3:0.05:3), 1), 2))
-# # For benchmarking:
-# # u0 = Array{ComplexF64,2}(undef, (size(collect(LinRange(-3,3,2000)), 1), 2))
-# u0[:, 1] .= 0.0
-# u0[:, 2] .= 1.0
-
-
 
 
 # Inintial conditions
@@ -163,7 +135,9 @@ u0[:, 2] .= 1.0
 # amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
 # amplitude_target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
 ## Flattened Soliton
-amplitude_target = y_cropped_manually_dB
+# amplitude_target = y_cropped_manually_dB
+## Difference between flattened soliton and original soliton (filter characteristics)
+amplitude_target = y_sech2_dB .- y_cropped_manually_dB
 
 ## Phase_target
 ## quadratic phase
@@ -275,14 +249,8 @@ function eval_reflection(u, p) # u = x0 = vec_0
     x_knots_Δ = sort(u[2*npts+1:3*npts])
     y_knots_Δ = u[3*npts+1:end]
 
-    # print("size u: ", size(u))
-
     # Create the interpolation objects using Gridded interpolation
     κ_interp = interpolate((x_knots_κ,), y_knots_κ, Gridded(Linear()))
-    # println("size x_knots_κ: ", size(x_knots_κ))
-    # println("size y_knots_κ: ", size(y_knots_κ))
-    # println("size x_knots_Δ: ", size(x_knots_Δ))
-    # println("size y_knots_Δ: ", size(y_knots_Δ))
 
     Δ_interp = interpolate((x_knots_Δ,), y_knots_Δ, Gridded(Linear()))
 
@@ -326,20 +294,6 @@ function eval_transmission(u, p) # u = vec_0 # buggs only when running whole scr
     κ_interp = interpolate((x_knots_κ,), y_knots_κ, Gridded(Linear()))
     Δ_interp = interpolate((x_knots_Δ,), y_knots_Δ, Gridded(Linear()))
 
-    # Define the range for interpolation
-    # x_range = range(1, stop=L, length=npts)
-    # Ensure the range is compatible with the axis of the interpolation object
-    # if length(x_range) != length(x_knots_κ) || length(x_range) != length(x_knots_Δ)
-    #     error("The range is not compatible with the axis of the interpolation object")
-    # end
-
-    # Plot the original points and the interpolated curves
-    # plt = plot(x_knots_κ, y_knots_κ, seriestype=:scatter, label="Original Points κ", xlabel="x", ylabel="y", title="Linear Interpolation κ")
-    # plot!(x_knots_κ, y_interp_κ, label="Interpolated Curve κ")
-    # plot!(x_knots_Δ, y_knots_Δ, seriestype=:scatter, label="Original Points Δ", xlabel="x", ylabel="y", title="Linear Interpolation Δ")
-    # plot!(x_knots_Δ, y_interp_Δ, label="Interpolated Curve Δ")
-    # display(plt)
-
     # Create the ODE problem
     params = (κ_interp, Δ_interp, δ₀)
     # plt = plot(δ₀, abs.(u0[:, 2]), label="Initial Amplitude", xlabel="δ", ylabel="Amplitude", title="Initial Amplitude")
@@ -351,7 +305,6 @@ function eval_transmission(u, p) # u = vec_0 # buggs only when running whole scr
 
     # Transmission and reflection coefficients
     t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2] 
-    # println("size of sol_coupled_modes.u: ", size(sol_coupled_modes.u))
     return t, x_knots_κ, y_knots_κ, x_knots_Δ, y_knots_Δ
 end
 
@@ -514,7 +467,7 @@ function objective_reflection(u, p)
     
     
     # Plot intermediate steps of the optimization
-    if i % 100 == 0
+    if i % 1000 == 0
 
         # println("Maximum consecutive difference angle.(r): ", max_consecutive_difference(angle.(r)))  
         # println("Maximum consecutive difference unwrap(angle.(r)): ", max_consecutive_difference(unwrap(angle.(r))))
@@ -675,7 +628,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
     
     
     # Plot intermediate steps of the optimization
-    if i % 100 == 0
+    if i % 1000 == 0
 
         # println("Maximum consecutive difference angle.(t): ", max_consecutive_difference(angle.(t)))  
         # println("Maximum consecutive difference unwrap(angle.(t)): ", max_consecutive_difference(unwrap(angle.(t))))

@@ -15,7 +15,7 @@ function ensure_plots_folder_exists(path)
     end
 end
 
-# Ensure the plots folder existsF
+# Ensure the plots folder exists
 ensure_plots_folder_exists(plots_folder_path)
 
 # Get the current date and time
