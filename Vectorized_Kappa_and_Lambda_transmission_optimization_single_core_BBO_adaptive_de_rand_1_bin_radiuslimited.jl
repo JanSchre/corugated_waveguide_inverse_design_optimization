@@ -3,10 +3,11 @@ using Optimization, OptimizationBBO, LsqFit
 using SpecialFunctions
 using Statistics: mean
 using ImageFiltering
+using PhysicalConstants.CODATA2018
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_6000s_optim_flat_input_to_filter_caracteristics/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics/"
 
@@ -25,28 +26,36 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 100 # seconds
+const max_time_optim = 6000 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
+
 # Load the optimization parameters
 load_optimization_parameters = false
 csv_file_path_optimized_corrugation_parameters = raw"D:\Documents\CFEL\Masterthesis\Local Code\Plots\optimization intermediat steps\130824_transmission_quadratic_phase_perfect_transmission\results_optimized_parameters.csv"
 
+# Conversion to SI units
+c_m_s = SpeedOfLightInVacuum # Speed of light in vacuum [m/s]
+c_microns_s = c_m_s * 1e6 # Speed of light in vacuum [microns/s]
+println("The speed of light is approximately $c_microns_s microns/s")
+n_g = 2.0 # approx Group index
+v_group = c_microns_s / n_g # Group velocity [microns/s]
+println("The group velocity is approximately $v_group microns/s -> the conversion factor from optical freq. ω/2π to wavenumber β is 2π * 1/v_group = $(2*pi*(1/v_group)) if we assume the group_index n_g as $n_g")
 
 # Range of detunings to covers
 const δ₀ = collect(-3:0.05:3) # Detuningparameter [rad/um] (wave number units) 
 
-input_soliton_center_freq = 1.90419764e+14
-input_soliton_fwhm = 4.30812004e+12
-input_soliton_amp = 2.27482868e-02
+input_soliton_center_freq = 1.90419764e+14 # ω/2π (optical freq.) [Hz]
+input_soliton_fwhm = 4.30812004e+12 # ω/2π (optical freq.) [Hz]
+input_soliton_amp = 2.27482868e-02 # Power [dBm]
 
 # Range of detunings to covers
-const ω_start = input_soliton_center_freq - 0.1e+14
-const ω_end = input_soliton_center_freq + 0.1e+14
+const ω_start = input_soliton_center_freq - 0.1e+14 # ω/2π (optical freq.) [Hz]
+const ω_end = input_soliton_center_freq + 0.1e+14 # ω/2π (optical freq.) [Hz]
 const ω_in = collect(range(ω_start, stop=ω_end, length=121)) # Frequency range for the input pulse
 
 # Length of the waveguide
-const L = 20.0
+const L = 20.0 # [um]
 
 # Define a global arrays for the objective function values 
 global objective_function_values_diff_to_amplitude_target = []
@@ -100,13 +109,15 @@ y_sech2_dB = (y_sech2_dB .- minimum(y_sech2_dB)) ./ (maximum(y_sech2_dB) - minim
 # Plot the soliton pulse in dB scale
 plt = plot(ω_in, y_sech2_dB, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm] - normalized" , legend=:topright)
 plot!(ω_in, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
-plot!(ω_in, y_sech2_dB .- y_cropped_manually_dB, label="Difference (filter caracteristics)")
+plot!(ω_in, y_sech2_dB .- y_cropped_manually_dB, label="Difference")
+plot!(ω_in, -(y_sech2_dB .- y_cropped_manually_dB) .+ maximum(y_sech2_dB .- y_cropped_manually_dB) , label="negative Difference (filter caracteristics)")
 display(plt)
 
 # Plot the soliton pulse in dB scale over arbitrary freq values
 plt = plot(δ₀, y_sech2_dB, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm] - normalized" , legend=:topright)
 plot!(δ₀, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
 plot!(δ₀, y_sech2_dB .- y_cropped_manually_dB, label="Difference (filter caracteristics)")
+plot!(δ₀, -(y_sech2_dB .- y_cropped_manually_dB) .+ maximum(y_sech2_dB .- y_cropped_manually_dB) , label="negative Difference (filter caracteristics)")
 display(plt)
 
 ################################################################################################################
@@ -136,8 +147,11 @@ u0[:, 2] .= 1.0
 # amplitude_target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
 ## Flattened Soliton
 # amplitude_target = y_cropped_manually_dB
-## Difference between flattened soliton and original soliton (filter characteristics)
+## Difference between flattened soliton and original soliton 
 amplitude_target = y_sech2_dB .- y_cropped_manually_dB
+## Negative difference between flattened soliton and original soliton (filter caracteristics)
+amplitude_target = -(y_sech2_dB .- y_cropped_manually_dB) .+ maximum(y_sech2_dB .- y_cropped_manually_dB)
+
 
 ## Phase_target
 ## quadratic phase
