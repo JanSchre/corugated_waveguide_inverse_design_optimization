@@ -800,10 +800,12 @@ else
     # xκ = zeros(npts)
     # vec_Δ = vcat(LinRange(0,L,npts), [Λ_initial_interp(x) for x in LinRange(0,L,npts)]) # linear initial xκ, and lower slope linear yΔ - corrsponds to linear chirp in the corrugation
     # vec_κ = vcat(collect(LinRange(0, L, npts)), 4.2.*[0.1, 0.2, 0.3, 0.5, 0.5, 0.5, 0.5, 0.3, 0.2, 0.1]) # linear initial xκ, and lower slope linear yΔ - corrsponds to linear chirp in the corrugation
-
     # Approx no corrugation as initial guess -> observe input pulse
-    vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(25, 25, npts))) # approx no corrugation for intial guess
-    vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, 0, npts))) # approx no Kappa for intial guess
+    # vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(25, 25, npts))) # approx no corrugation for intial guess
+    # vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, 0, npts))) # approx no Kappa for intial guess
+    # Fix Δs to a linear function - corresponding to a linear chirp in the corrugation. 
+    vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, L, npts))) # linear chirp in the corrugation
+    vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(1, 1, npts))) # const Kappa = 1 for intial guess
 
     # npts_half = Int(npts * 0.5)
     # xΔ[1:npts_half-5] .= 1.0
@@ -833,11 +835,17 @@ ub[1:npts] .= L
 lb[npts+1:2*npts] .= 0.0
 ub[npts+1:2*npts] .= 3.0
 # Bounds for xΔ
-lb[2*npts+1:3*npts] .= 0.0
-ub[2*npts+1:3*npts] .= L
+# lb[2*npts+1:3*npts] .= 0.0
+# ub[2*npts+1:3*npts] .= L
+# Fixing bounds for xΔ to be equidistantly spaced in the range of 0 to L
+lb[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
+ub[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
 # Bounds for yΔ
-lb[3*npts+1:end] .= -30.0
-ub[3*npts+1:end] .= 30.0
+# lb[3*npts+1:end] .= -30.0
+# ub[3*npts+1:end] .= 30.0
+# Fixing bounds for yΔ follow a linear function - corresponding to a linear chirp in the corrugation
+lb[3*npts+1:end] = collect(LinRange(0, L, npts))
+ub[3*npts+1:end] = collect(LinRange(0, L, npts))
 # Clamping the x values for the first and last value in xΔ and xκ to 0 and L
 lb[1] = 0.0
 ub[1] = 0.0
