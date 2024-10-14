@@ -43,7 +43,6 @@ v_group = c_microns_s / n_g # Group velocity [microns/s]
 conversion_factor_ω_to_β = 2 * pi * (1 / v_group) # Conversion factor from optical frequency ω/2π to wavenumber β
 println("The group velocity is approximately $v_group microns/s -> the conversion factor from optical freq. ω/2π to wavenumber β is 2π * 1/v_group = $(2*pi*(1/v_group)) if we assume the group_index n_g as $n_g")
 
-
 input_soliton_center_freq = 1.90419764e+14 # ω/2π (optical freq.) [Hz]
 input_soliton_fwhm = 4.30812004e+12 # ω/2π (optical freq.) [Hz]
 input_soliton_amp = 2.27482868e-02 # Power [dBm]
@@ -339,7 +338,6 @@ function get_A_and_B(p)
 
     number_of_gridpoints_in_z_for_heatmap = 999 # Defines z dimension of A and B needs to equal size(z_values) - 1
     δ₀ = collect(LinRange(-L,L,1000)) # Defines δ dimension of A and B in the heatmap
-    # ω_in = collect(range(ω_start, stop=ω_end, length=1000))
 
     u0 = Array{ComplexF64, 2}(undef, (length(δ₀), 2))
     u0[:, 1] .= 0.0
