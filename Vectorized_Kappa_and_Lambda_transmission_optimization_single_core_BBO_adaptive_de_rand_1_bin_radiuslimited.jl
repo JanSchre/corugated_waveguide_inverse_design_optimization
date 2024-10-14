@@ -7,9 +7,9 @@ using PhysicalConstants.CODATA2018
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_6000s_optim_flat_input_to_filter_caracteristics/" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_late_night_test" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
-# plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics/"
+# plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics"
 
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
@@ -26,7 +26,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 50 # seconds
+const max_time_optim = 200 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 
@@ -537,7 +537,7 @@ function objective_reflection(u, p)
 
         # Combine the plots into one figure with a 3x1 layout
         intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, layout=(3, 2),  size=(1500, 1500)) #2000
-        savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
+        savefig(joinpath(plots_folder_path, "optimization_intermediat_step_reflection_$i.png"))
         display(intermediate_plot_combined)
 
         # Print current cost function values
@@ -699,7 +699,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
 
         # Combine the plots into one figure with a 3x1 layout
         intermediate_plot_combined = plot(p1, p2, p3, p4, p5, p6, layout=(3, 2),  size=(1500, 1500)) #2000
-        savefig(plots_folder_path * "optimization_intermediat_step_reflection_$i.png")
+        savefig(joinpath(plots_folder_path, "optimization_intermediat_step_transmission_$i.png"))
         display(intermediate_plot_combined)
 
         # Print current cost function values
