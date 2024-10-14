@@ -728,45 +728,46 @@ function plot_heatmap_over_z_and_δ_for_transmission_and_reflection(p) # B is th
     δ = δ₀ .- Δ   # Compute detuning
 
     println("size of A: ", size(A))
-    plt1 = plot(collect(range(0, stop=L, length=1000)),round.(abs2.(B[:, end]),digits = 5), label = "pulse before transmission", xlabel="z [μm]", ylabel="Amplitude", title="Amplitude of pulse before and after transmission") 
+    plt1 = plot(round.(abs2.(B[:, end]),digits = 5), label = "pulse before transmission", xlabel="z", ylabel="Amplitude", title="Amplitude of pulse before and after transmission") 
     plot!(round.(abs2.(B[:, 1]),digits = 5), label = "pulse after transmission")
     display(plt1)
     # plt = plot(abs2.(B[:, 1]), label = "debugging_towards_real_freq_units") 
     # display(plt)
 
     # #Amplitude
-    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(A), ylabel="detuning param. δ [rad/μm]", xlabel="z [μm]", title="Reflection |A|^2")
-    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_amplitude_$timestamp.png")
+    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(A), ylabel="δ", xlabel="z", title="Reflection |A|^2")
+    # savefig(joinpath(plots_folder_path, "optimization_heatmap_over_z_and_δ_for_reflection_amplitude_$timestamp.png"))
+    
     # display(plt)
 
-    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), log.(abs2.(A)), ylabel="detuning param. δ [rad/μm]", xlabel="z [μm]", title="Reflection Log(|A|^2)")
-    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_log_amplitude_$timestamp.png")
+    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), log.(abs2.(A)), ylabel="δ", xlabel="z", title="Reflection Log(|A|^2)")
+    # savefig(joinpath(plots_folder_path, "optimization_heatmap_over_z_and_δ_for_reflection_log_amplitude_$timestamp.png"))
     # display(plt)
 
-    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(B), ylabel="detuning param. δ [rad/μm]", xlabel="z [μm]", title="Transmission |B|^2")
-    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_amplitude_$timestamp.png")
+    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), abs2.(B), ylabel="δ", xlabel="z", title="Transmission |B|^2")
+    # savefig(joinpath(plots_folder_path, "optimization_heatmap_over_z_and_δ_for_transmisson_amplitude_$timestamp.png"))
     # display(plt)
 
-    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), log.(abs2.(B)), ylabel="detuning param. δ [rad/μm]", xlabel="z [μm]", title="Transmission Log(|B|^2)")
-    savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_log_amplitude_$timestamp.png")
+    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), log.(abs2.(B)), ylabel="δ", xlabel="z", title="Transmission Log(|B|^2)")
+    savefig(joinpath(plots_folder_path, "optimization_heatmap_over_z_and_δ_for_transmisson_log_amplitude_$timestamp.png"))
     display(plt)
 
     # #Phase
-    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), angle.(A), ylabel="detuning param. δ [rad/μm]", xlabel="z [μm]", title="Reflection Φ_A")
-    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
+    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), angle.(A), ylabel="δ", xlabel="z", title="Reflection Φ_A")
+    # savefig(joinpath(plots_folder_path, "optimization_heatmap_over_z_and_δ_for_reflection_log_amplitude_$timestamp.png"))
     # display(plt)
 
-    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), angle.(B), ylabel="detuning param. δ [rad/μm]", xlabel="z [μm]", title="Transmission Φ_B")
-    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
+    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), angle.(B), ylabel="δ", xlabel="z", title="Transmission Φ_B")
+    # savefig(joinpath(plots_folder_path, "optimization_heatmap_over_z_and_δ_for_reflection_log_amplitude_$timestamp.png"))
     # display(plt)
 
-    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), unwrap(angle.(A), dims=2), ylabel="detuning param. δ [rad/μm]", xlabel="z [μm]", title="Unwrapped Reflection Φ_A")
-    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_reflection_phase_$timestamp.png")
+    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), unwrap(angle.(A), dims=2), ylabel="δ", xlabel="z", title="Unwrapped Reflection Φ_A")
+    # savefig(joinpath(plots_folder_path, "optimization_heatmap_over_z_and_δ_for_reflection_log_amplitude_$timestamp.png"))
     # display(plt)
 
-    # plt = heatmap(sort!(z_values), sort!(real.(δ₀)), unwrap(angle.(B), dims=2), ylabel="detuning param. δ [rad/μm]", xlabel="z [μm]", title="Unwrapped Transmission Φ_B")
-    # savefig(plots_folder_path * "optimization_heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png")
-    # display(plt)
+    plt = heatmap(sort!(z_values), sort!(real.(δ₀)), unwrap(angle.(B), dims=2), ylabel="δ", xlabel="z", title="Unwrapped Transmission Φ_B")
+    savefig(joinpath(plots_folder_path, "optimization_heatmap_over_z_and_δ_for_transmisson_phase_$timestamp.png"))
+    display(plt)
 end
 
 # Initial guess for corrugation profile for κ and Δ 
@@ -892,32 +893,32 @@ fitted_phase_target_transmission = tilted_parabola_model(x, fitted_params_transm
 
 # End evaluation plots for the optimized solution in amplitude and phase
 # Reflection spectrum - amplitude
-h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="detuning param. δ [rad/μm]", ylabel="Amplitude", marker=:circle, title="Optimized amplitude reflection spectrum", linestyle=:dash)
+h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, title="Optimized amplitude reflection spectrum", linestyle=:dash)
 plot!(collect(-3:0.05:3), abs2.(eval_reflection(vec_0, p)[1]), label="Initial guess")
 plot!(collect(-3:0.05:3), abs2.(eval_reflection(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
-savefig(plots_folder_path * "optimization_amplitude_target_reflection_$timestamp.png")
+savefig(joinpath(plots_folder_path, "optimization_amplitude_target_reflection_$timestamp.png"))
 display(h)
 
 # Reflection spectrum - phase
-h = plot(collect(-3:0.05:3), fitted_phase_target_reflection, label="Phase target", xlabel="detuning param. δ [rad/μm]", ylabel="Phase", marker=:circle, title="Optimized phase reflection spectrum", linestyle=:dash)
+h = plot(collect(-3:0.05:3), fitted_phase_target_reflection, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase reflection spectrum", linestyle=:dash)
 plot!(collect(-3:0.05:3), unwrap(angle.(eval_reflection(vec_0, p)[1])), label="Initial guess")
 plot!(collect(-3:0.05:3), unwrap(angle.(eval_reflection(sol_optim.u, p)[1])), label="Optimized", marker=:diamond, linestyle=:dot)
-savefig(plots_folder_path * "optimization_phase_target_reflection_$timestamp.png")
+savefig(joinpath(plots_folder_path, "optimization_phase_target_reflection_$timestamp.png"))
 display(h)
 
 # Transmission spectrum - amplitude
-h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="detuning param. δ [rad/μm]", ylabel="Amplitude", marker=:circle, title="Optimized amplitude transmission spectrum",  linestyle=:dash)
+h = plot(collect(-3:0.05:3), amplitude_target, label="Amp target", xlabel="δ", ylabel="Amplitude", marker=:circle, title="Optimized amplitude transmission spectrum",  linestyle=:dash)
 plot!(collect(-3:0.05:3), abs2.(eval_transmission(vec_0, p)[1]), label="Initial guess")
 plot!(collect(-3:0.05:3), abs2.(eval_transmission(sol_optim.u, p)[1]), label="Optimized", marker=:diamond, linestyle=:dot)
-savefig(plots_folder_path * "optimization_amplitude_target_transmission_$timestamp.png")
+savefig(joinpath(plots_folder_path, "optimization_amplitude_target_transmission_$timestamp.png"))
 display(h)
 
 
 # Transmission spectrum - phase
-h = plot(collect(-3:0.05:3), fitted_phase_target_transmission, label="Phase target", xlabel="detuning param. δ [rad/μm]", ylabel="Phase", marker=:circle, title="Optimized phase transmission spectrum",  linestyle=:dash)
+h = plot(collect(-3:0.05:3), fitted_phase_target_transmission, label="Phase target", xlabel="δ", ylabel="Phase", marker=:circle, title="Optimized phase transmission spectrum",  linestyle=:dash)
 plot!(collect(-3:0.05:3), unwrap(angle.(eval_transmission(vec_0, p)[1])), label="Initial guess")
 plot!(collect(-3:0.05:3), unwrap(angle.(eval_transmission(sol_optim.u, p)[1])), label="Optimized", marker=:diamond, linestyle=:dot)
-savefig(plots_folder_path * "optimization_phase_target_transmission_$timestamp.png")
+savefig(joinpath(plots_folder_path, "optimization_phase_target_transmission_$timestamp.png"))
 display(h)
 
 
