@@ -7,7 +7,7 @@ using ImageFiltering
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value/V2_with_symmetric_Delta_around_0" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value/V4_with_symmetric_Delta_around_0_and_equidistant_grid_and_lower_Kappa" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics"
 
@@ -26,7 +26,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 2000 # seconds
+const max_time_optim = 500 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 
@@ -798,8 +798,7 @@ if load_optimization_parameters
     optimized_coupling_coefficient = vec_κ
     optimized_detuning = vec_Δ 
 else
-    # The optimization variable(s)
-    # Initial values for κ and Δ
+    # The optimization variable(s) - Initial values for κ and Δ if not loaded from file
     # xκ = 0.5 * ones(npts)
     # vec_κ = vcat(LinRange(0,L,npts), 0.5 * ones(npts)) # linear initial xκ, and flat yκ
     # xκ = zeros(npts)
@@ -820,7 +819,7 @@ else
     # vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, 0, npts))) # approx no Kappa for intial guess
     # Fix Δs to a linear function - corresponding to a linear chirp in the corrugation. 
     vec_Δ = vcat(collect(LinRange(0, 20, npts)), collect(LinRange(-0.5, 0.5, npts))) # linear chirp in the corrugation
-    vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(1, 1, npts))) # const Kappa = 1 for intial guess
+    vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0.1, 0.1, npts))) # const Kappa = 1 for intial guess
     # Clamping initial first and last values for yκ to 0
     vec_κ[npts+1] = 0.0
     vec_κ[end] = 0.0
@@ -847,11 +846,14 @@ p = δ₀
 lb = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
 ub = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
 # Bounds for xκ
-lb[1:npts] .= 0.0
-ub[1:npts] .= L
+# lb[1:npts] .= 0.0
+# ub[1:npts] .= L
+# Bounds for xκ - fixed on equidistant grid
+lb[1:npts] .= collect(LinRange(0, L, npts))
+ub[1:npts] .= collect(LinRange(0, L, npts))
 # Bounds for yκ
 lb[npts+1:2*npts] .= 0.0
-ub[npts+1:2*npts] .= 3.0
+ub[npts+1:2*npts] .= 1.0
 # Bounds for xΔ
 # lb[2*npts+1:3*npts] .= 0.0
 # ub[2*npts+1:3*npts] .= L
