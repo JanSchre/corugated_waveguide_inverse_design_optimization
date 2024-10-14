@@ -3,11 +3,11 @@ using Optimization, OptimizationBBO, LsqFit
 using SpecialFunctions
 using Statistics: mean
 using ImageFiltering
-using PhysicalConstants.CODATA2018
+# using PhysicalConstants.CODATA2018
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_test" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value/V2_with_symmetric_Delta_around_0" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics"
 
@@ -26,7 +26,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 20 # seconds
+const max_time_optim = 2000 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 
@@ -819,7 +819,7 @@ else
     # vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(25, 25, npts))) # approx no corrugation for intial guess
     # vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, 0, npts))) # approx no Kappa for intial guess
     # Fix Δs to a linear function - corresponding to a linear chirp in the corrugation. 
-    vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, L, npts))) # linear chirp in the corrugation
+    vec_Δ = vcat(collect(LinRange(0, 20, npts)), collect(LinRange(-0.5, 0.5, npts))) # linear chirp in the corrugation
     vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(1, 1, npts))) # const Kappa = 1 for intial guess
     # Clamping initial first and last values for yκ to 0
     vec_κ[npts+1] = 0.0
@@ -861,9 +861,9 @@ ub[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
 # Bounds for yΔ
 # lb[3*npts+1:end] .= -30.0
 # ub[3*npts+1:end] .= 30.0
-# Fixing bounds for yΔ follow a linear function - corresponding to a linear chirp in the corrugation
-lb[3*npts+1:end] = collect(LinRange(0, L, npts))
-ub[3*npts+1:end] = collect(LinRange(0, L, npts))
+# Fixing bounds for yΔ follow a linear function - corresponding to a linear chirp in the corrugation - needs to be symmetric around 0 
+lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
+ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
 # Clamping the x values for the first and last value in xΔ and xκ to 0 and L 
 lb[1] = 0.0
 ub[1] = 0.0

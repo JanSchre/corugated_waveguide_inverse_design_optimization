@@ -3,15 +3,13 @@ using Optimization, OptimizationBBO, LsqFit
 using SpecialFunctions
 using Statistics: mean
 using ImageFiltering
-using PhysicalConstants.CODATA2018
-
-# test 141024
+# using PhysicalConstants.CODATA2018
 
 # Define the path to the folder where all plots will be saved
 # local path
 # plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_6000s_optim_flat_input_to_filter_caracteristics" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
-plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_maxwell_6000s_optim_flat_input_to_filter_caracteristics"
+plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_maxwell_1500s_optim_flat_input_to_filter_caracteristics"
 
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
@@ -42,6 +40,7 @@ c_microns_s = c_m_s * 1e6 # Speed of light in vacuum [microns/s]
 println("The speed of light is approximately $c_microns_s microns/s")
 n_g = 2.0 # approx Group index
 v_group = c_microns_s / n_g # Group velocity [microns/s]
+conversion_factor_ω_to_β = 2 * pi * (1 / v_group) # Conversion factor from optical frequency ω/2π to wavenumber β
 println("The group velocity is approximately $v_group microns/s -> the conversion factor from optical freq. ω/2π to wavenumber β is 2π * 1/v_group = $(2*pi*(1/v_group)) if we assume the group_index n_g as $n_g")
 
 input_soliton_center_freq = 1.90419764e+14 # ω/2π (optical freq.) [Hz]
@@ -820,7 +819,7 @@ else
     # vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(25, 25, npts))) # approx no corrugation for intial guess
     # vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, 0, npts))) # approx no Kappa for intial guess
     # Fix Δs to a linear function - corresponding to a linear chirp in the corrugation. 
-    vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, L, npts))) # linear chirp in the corrugation
+    vec_Δ = vcat(collect(LinRange(0, 20, npts)), collect(LinRange(-0.5, 0.5, npts))) # linear chirp in the corrugation
     vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(1, 1, npts))) # const Kappa = 1 for intial guess
     # Clamping initial first and last values for yκ to 0
     vec_κ[npts+1] = 0.0
@@ -862,9 +861,9 @@ ub[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
 # Bounds for yΔ
 # lb[3*npts+1:end] .= -30.0
 # ub[3*npts+1:end] .= 30.0
-# Fixing bounds for yΔ follow a linear function - corresponding to a linear chirp in the corrugation
-lb[3*npts+1:end] = collect(LinRange(0, L, npts))
-ub[3*npts+1:end] = collect(LinRange(0, L, npts))
+# Fixing bounds for yΔ follow a linear function - corresponding to a linear chirp in the corrugation - needs to be symmetric around 0 
+lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
+ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
 # Clamping the x values for the first and last value in xΔ and xκ to 0 and L
 lb[1] = 0.0
 ub[1] = 0.0
