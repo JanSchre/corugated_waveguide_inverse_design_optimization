@@ -5,6 +5,8 @@ using Statistics: mean
 using ImageFiltering
 using PhysicalConstants.CODATA2018
 
+# test 141024
+
 # Define the path to the folder where all plots will be saved
 # local path
 plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_test" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
