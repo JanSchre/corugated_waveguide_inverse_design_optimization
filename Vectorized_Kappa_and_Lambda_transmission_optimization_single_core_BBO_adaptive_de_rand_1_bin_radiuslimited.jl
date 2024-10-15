@@ -7,7 +7,7 @@ using ImageFiltering
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value/V8_validate_influence of_loaded_knots_now_optimize_on_kappa_and_delta_with_symmetric_Delta_around_0_and_correct_amp_target_longer" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value/V10_quadratic_interpolation_between_knots_and_fixed_linear_Deltas_linear_fixed_deltas_free_kappas" #Vtest_validate_influence of_loaded_knots_now_optimize_on_kappa_and_delta_with_symmetric_Delta_around_0_and_correct_amp_target_longer
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics"
 
@@ -273,9 +273,29 @@ function eval_reflection(u, p) # u = x0 = vec_0
     y_knots_Δ = u[3*npts+1:end]
 
     # Create the interpolation objects using Gridded interpolation
-    κ_interp = interpolate((x_knots_κ,), y_knots_κ, Gridded(Linear()))
+    # κ_interp = interpolate((x_knots_κ,), y_knots_κ, Gridded(Linear()))
+    κ_interp = scale(interpolate(y_knots_κ, BSpline(Quadratic())), range(0, L, length=size(y_knots_κ, 1)))
+    # Δ_interp = interpolate((x_knots_Δ,), y_knots_Δ, Gridded(Linear()))
+    Δ_interp = scale(interpolate(y_knots_Δ, BSpline(Quadratic())), range(0, L, length=size(y_knots_Δ, 1)))
 
-    Δ_interp = interpolate((x_knots_Δ,), y_knots_Δ, Gridded(Linear()))
+    # Define the range for interpolation (100 evenly spaced points within the range of x_knots)
+    sample_range = range(0, stop=L, length=100)
+
+    # Sample the interpolation at the defined points
+    y_interp_κ = [κ_interp(x) for x in sample_range]
+    y_interp_Δ = [Δ_interp(x) for x in sample_range]
+
+    # Define the colors
+    color_κ = :lightblue
+    color_Δ = :orange
+
+    # Plot the optimized coupling coefficient and optimized detuning with the interpolation between the knots as input for the propagation of the input through the corrugation
+    plt = plot(x_knots_κ, y_knots_κ, label="optimized_coupling_coefficient", xlabel="z [μm]", ylabel="Values", title="Plot interpolation  of κ and Δ used for pulse simulation", seriestype=:scatter, linestyle=:dot, marker=:circle, color=color_κ)
+    plot!(sample_range, y_interp_κ, label="", seriestype=:line, linestyle=:solid, color=color_κ)
+    # Plot the optimized detuning 
+    plot!(x_knots_Δ, y_knots_Δ, label="optimized_detuning", seriestype=:scatter, linestyle=:dot, marker=:circle, color=color_Δ)
+    plot!(sample_range, y_interp_Δ, label="", seriestype=:line, linestyle=:solid, color=color_Δ)
+    display(plt)
 
     # Define the range for interpolation
     x_range = range(1, stop=L, length=npts)
@@ -283,13 +303,6 @@ function eval_reflection(u, p) # u = x0 = vec_0
     if length(x_range) != length(x_knots_κ) || length(x_range) != length(x_knots_Δ)
         error("The range is not compatible with the axis of the interpolation object")
     end
-
-    # Plot the original points and the interpolated curves
-    # plt = plot(x_knots_κ, y_knots_κ, seriestype=:scatter, label="Original Points κ", xlabel="x", ylabel="y", title="Linear Interpolation κ")
-    # plot!(x_knots_κ, y_interp_κ, label="Interpolated Curve κ")
-    # plot!(x_knots_Δ, y_knots_Δ, seriestype=:scatter, label="Original Points Δ", xlabel="x", ylabel="y", title="Linear Interpolation Δ")
-    # plot!(x_knots_Δ, y_interp_Δ, label="Interpolated Curve Δ")
-    # display(plt)
 
     # Create the ODE problem
     params = (κ_interp, Δ_interp, δ₀)
@@ -301,7 +314,7 @@ function eval_reflection(u, p) # u = x0 = vec_0
     # Transmission and reflection coefficients
     # t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2]  
     r = sol_coupled_modes.u[2][:, 1] ./ sol_coupled_modes.u[end][:, 2] # size of r: (121,)
-    return r, x_knots_κ, y_knots_κ, x_knots_Δ, y_knots_Δ
+    return r, x_knots_κ, y_knots_κ, x_knots_Δ, y_knots_Δ, y_interp_κ, y_interp_Δ
 end
 
 function eval_transmission(u, p) # u = vec_0 # buggs only when running whole script becaus u has a problem and does not look like vec_0 yet....
@@ -314,8 +327,29 @@ function eval_transmission(u, p) # u = vec_0 # buggs only when running whole scr
     y_knots_Δ = u[3*npts+1:end]
 
     # Create the interpolation objects using Gridded interpolation
-    κ_interp = interpolate((x_knots_κ,), y_knots_κ, Gridded(Linear()))
-    Δ_interp = interpolate((x_knots_Δ,), y_knots_Δ, Gridded(Linear()))
+    # κ_interp = interpolate((x_knots_κ,), y_knots_κ, Gridded(Linear()))
+    κ_interp = scale(interpolate(y_knots_κ, BSpline(Quadratic())), range(0, L, length=size(y_knots_κ, 1)))
+    # Δ_interp = interpolate((x_knots_Δ,), y_knots_Δ, Gridded(Linear()))
+    Δ_interp = scale(interpolate(y_knots_Δ, BSpline(Quadratic())), range(0, L, length=size(y_knots_Δ, 1)))
+
+    # Define the range for interpolation (100 evenly spaced points within the range of x_knots)
+    sample_range = range(0, stop=L, length=100)
+
+    # Sample the interpolation at the defined points
+    y_interp_κ = [κ_interp(x) for x in sample_range]
+    y_interp_Δ = [Δ_interp(x) for x in sample_range]
+
+    # Define the colors
+    color_κ = :lightblue
+    color_Δ = :orange
+
+    # Plot the optimized coupling coefficient and optimized detuning with the interpolation between the knots as input for the propagation of the input through the corrugation
+    plt = plot(x_knots_κ, y_knots_κ, label="optimized_coupling_coefficient", xlabel="z [μm]", ylabel="Values", title="Plot interpolation  of κ and Δ used for pulse simulation", seriestype=:scatter, linestyle=:dot, marker=:circle, color=color_κ)
+    plot!(sample_range, y_interp_κ, label="", seriestype=:line, linestyle=:solid, color=color_κ)
+    # Plot the optimized detuning 
+    plot!(x_knots_Δ, y_knots_Δ, label="optimized_detuning", seriestype=:scatter, linestyle=:dot, marker=:circle, color=color_Δ)
+    plot!(sample_range, y_interp_Δ, label="", seriestype=:line, linestyle=:solid, color=color_Δ)
+    display(plt)
 
     # Create the ODE problem
     params = (κ_interp, Δ_interp, δ₀)
@@ -328,7 +362,7 @@ function eval_transmission(u, p) # u = vec_0 # buggs only when running whole scr
 
     # Transmission and reflection coefficients
     t = sol_coupled_modes.u[1][:, 2] ./ sol_coupled_modes.u[end][:, 2] 
-    return t, x_knots_κ, y_knots_κ, x_knots_Δ, y_knots_Δ
+    return t, x_knots_κ, y_knots_κ, x_knots_Δ, y_knots_Δ, y_interp_κ, y_interp_Δ
 end
 
 function get_A_and_B(p)
@@ -585,7 +619,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
         u: Array - Optimization variables
         p: Array - Problem parameters
         """
-    t, xκ_intermediate, yκ_intermediate, xΔ_intermediate, yΔ_intermediate = eval_transmission(u, p) # κ_intermediate, Δ_intermediate are vertically concatenated. containing first their x coordinates and then their y coordinates 
+    t, xκ_intermediate, yκ_intermediate, xΔ_intermediate, yΔ_intermediate, y_interp_κ, y_interp_Δ   = eval_transmission(u, p) # κ_intermediate, Δ_intermediate are vertically concatenated. containing first their x coordinates and then their y coordinates 
     
     global i += 1
     
@@ -860,21 +894,33 @@ ub[1:npts] .= L
 # Bounds for xκ - fixed on equidistant grid
 # lb[1:npts] .= collect(LinRange(0, L, npts))
 # ub[1:npts] .= collect(LinRange(0, L, npts))
+# Bounds for xκ - leave xκ as initial values
+# lb[1:npts] .= vec_κ[1:npts]
+# ub[1:npts] .= vec_κ[1:npts]
 # Bounds for yκ
 lb[npts+1:2*npts] .= 0.0
 ub[npts+1:2*npts] .= 1.0
+# Bounds for yκ - leave yκ as initial values
+# lb[npts+1:2*npts] .= vec_κ[npts+1:2*npts]
+# ub[npts+1:2*npts] .= vec_κ[npts+1:2*npts]
 # Bounds for xΔ
-lb[2*npts+1:3*npts] .= 0.0
-ub[2*npts+1:3*npts] .= L
+# lb[2*npts+1:3*npts] .= 0.0
+# ub[2*npts+1:3*npts] .= L
 # Fixing bounds for xΔ to be equidistantly spaced in the range of 0 to L
-# lb[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
-# ub[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
+lb[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
+ub[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
+# Nearly fixing bounds for xΔ to be equidistantly spaced in the range of 0 to L
+# lb[2*npts+1:3*npts] = collect(LinRange(0, L, npts)) .- 0.1
+# ub[2*npts+1:3*npts] = collect(LinRange(0, L, npts)) .+ 0.1
 # Bounds for yΔ
-lb[3*npts+1:end] .= -5.0
-ub[3*npts+1:end] .= 5.0
+# lb[3*npts+1:end] .= -5.0
+# ub[3*npts+1:end] .= 5.0
 # Fixing bounds for yΔ follow a linear function - corresponding to a linear chirp in the corrugation - needs to be symmetric around 0 
-# lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
-# ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
+lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
+ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
+# Nearly fixing bounds for yΔ follow a linear function - corresponding to a linear chirp in the corrugation - needs to be symmetric around 0 
+# lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts)) .- 0.1
+# ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts)) .+ 0.1
 # Clamping the x values for the first and last value in xΔ and xκ to 0 and L 
 lb[1] = 0.0
 ub[1] = 0.0
@@ -894,6 +940,7 @@ ub[2*npts] = 0.0
 # println("Solving optimization problem on REFLECTION")
 # prob_optim = OptimizationProblem(objective_reflection, vec_0, p, lb=lb, ub=ub)
 println("Solving optimization problem on TRANSMISSION")
+println("Initial guess for transmission: ", vec_0)
 prob_optim =OptimizationProblem(objective_transmission, vec_0, p, lb=lb, ub=ub)
 sol_optim = solve(prob_optim, BBO_adaptive_de_rand_1_bin_radiuslimited(), maxtime=max_time_optim)
 
