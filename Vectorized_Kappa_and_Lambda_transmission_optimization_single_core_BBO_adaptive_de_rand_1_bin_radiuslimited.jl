@@ -285,18 +285,6 @@ function eval_reflection(u, p) # u = x0 = vec_0
     y_interp_κ = [κ_interp(x) for x in sample_range]
     y_interp_Δ = [Δ_interp(x) for x in sample_range]
 
-    # Define the colors
-    color_κ = :lightblue
-    color_Δ = :orange
-
-    # Plot the optimized coupling coefficient and optimized detuning with the interpolation between the knots as input for the propagation of the input through the corrugation
-    plt = plot(x_knots_κ, y_knots_κ, label="optimized_coupling_coefficient", xlabel="z [μm]", ylabel="Values", title="Plot interpolation  of κ and Δ used for pulse simulation", seriestype=:scatter, linestyle=:dot, marker=:circle, color=color_κ)
-    plot!(sample_range, y_interp_κ, label="", seriestype=:line, linestyle=:solid, color=color_κ)
-    # Plot the optimized detuning 
-    plot!(x_knots_Δ, y_knots_Δ, label="optimized_detuning", seriestype=:scatter, linestyle=:dot, marker=:circle, color=color_Δ)
-    plot!(sample_range, y_interp_Δ, label="", seriestype=:line, linestyle=:solid, color=color_Δ)
-    display(plt)
-
     # Define the range for interpolation
     x_range = range(1, stop=L, length=npts)
     # Ensure the range is compatible with the axis of the interpolation object
@@ -338,18 +326,6 @@ function eval_transmission(u, p) # u = vec_0 # buggs only when running whole scr
     # Sample the interpolation at the defined points
     y_interp_κ = [κ_interp(x) for x in sample_range]
     y_interp_Δ = [Δ_interp(x) for x in sample_range]
-
-    # Define the colors
-    color_κ = :lightblue
-    color_Δ = :orange
-
-    # Plot the optimized coupling coefficient and optimized detuning with the interpolation between the knots as input for the propagation of the input through the corrugation
-    plt = plot(x_knots_κ, y_knots_κ, label="optimized_coupling_coefficient", xlabel="z [μm]", ylabel="Values", title="Plot interpolation  of κ and Δ used for pulse simulation", seriestype=:scatter, linestyle=:dot, marker=:circle, color=color_κ)
-    plot!(sample_range, y_interp_κ, label="", seriestype=:line, linestyle=:solid, color=color_κ)
-    # Plot the optimized detuning 
-    plot!(x_knots_Δ, y_knots_Δ, label="optimized_detuning", seriestype=:scatter, linestyle=:dot, marker=:circle, color=color_Δ)
-    plot!(sample_range, y_interp_Δ, label="", seriestype=:line, linestyle=:solid, color=color_Δ)
-    display(plt)
 
     # Create the ODE problem
     params = (κ_interp, Δ_interp, δ₀)
@@ -539,20 +515,39 @@ function objective_reflection(u, p)
         # eliminated_jumps_phase_reflection = eliminate_jumps(angle.(r))
         unwrapped_phase_reflection = unwrap(angle.(r))
 
+        # # print individual plots
+        # p1 = plot(δ_rad_over_um, abs2.(r) .- amplitude_target, label="Difference", legend=:outertop, title="CorruWaveOptim (BBO)  - Iter $i - Optim on reflection", xlabel="detuning param. δ [rad/μm]", ylabel="Amplitude")
+        # plot!(δ_rad_over_um, abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
+        # plot!(δ_rad_over_um, amplitude_target, label="amp target reflection", marker=:circle, linestyle=:dash)
+        # p2 = plot(δ_rad_over_um, unwrapped_phase_reflection .- fitted_phase_target, label="Difference", legend=:outertop, xlabel="detuning param. δ [rad/μm]", ylabel="Phase")
+        # plot!(δ_rad_over_um, unwrapped_phase_reflection, label="current reflection", marker=:diamond, linestyle=:dot)
+        # plot!(δ_rad_over_um, fitted_phase_target, label="phase target reflection", marker=:circle, linestyle=:dash)
+        # p3 = plot(xκ_intermediate, yκ_intermediate, xlabel="z [μm]", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized coupling coefficient κ(z)")
+        # p4 = plot(xΔ_intermediate, yΔ_intermediate, xlabel="z [μm]", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized Δ(z)")
+        # p5 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        # p6 = plot(objective_function_values_diff_to_phase_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to phase target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        # # p7 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="NOT INCLUDED ATM!!!! : Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
+        # # p8 = plot(δ_rad_over_um, angle.(r), label="Original", title="n_sample_p = $(length(angle.(r))), Threshold = 2.5", xlabel="Index", ylabel="Value")
+        # # plot!(δ_rad_over_um, eliminate_jumps(angle.(r)), label="Eliminated Jumps")
+        # # plot!(δ_rad_over_um, unwrapped_phase_reflection, label="Built in Julia Unwrap")
+
         # print individual plots
-        p1 = plot(δ_rad_over_um, abs2.(r) .- amplitude_target, label="Difference", legend=:outertop, title="CorruWaveOptim (BBO)  - Iter $i - Optim on reflection", xlabel="detuning param. δ [rad/μm]", ylabel="Amplitude")
-        plot!(δ_rad_over_um, abs2.(r), label="current reflection", marker=:diamond, linestyle=:dot)
+        p1 = plot(δ_rad_over_um, abs2.(t) .- amplitude_target, label="Difference", legend=:outertop, title="CorruWaveOptim (BBO)  - Iter $i - Optim on reflection", xlabel="detuning param. δ [rad/μm]", ylabel="Amplitude")
+        plot!(δ_rad_over_um, abs2.(t), label="current reflection", marker=:diamond, linestyle=:dot)
         plot!(δ_rad_over_um, amplitude_target, label="amp target reflection", marker=:circle, linestyle=:dash)
+        plot!(δ_rad_over_um, abs2.(eval_reflection(vec_0, p)[1]), label="Initial reflection", color=:lightblue, alpha=0.5, linewidth=2)
         p2 = plot(δ_rad_over_um, unwrapped_phase_reflection .- fitted_phase_target, label="Difference", legend=:outertop, xlabel="detuning param. δ [rad/μm]", ylabel="Phase")
         plot!(δ_rad_over_um, unwrapped_phase_reflection, label="current reflection", marker=:diamond, linestyle=:dot)
         plot!(δ_rad_over_um, fitted_phase_target, label="phase target reflection", marker=:circle, linestyle=:dash)
-        p3 = plot(xκ_intermediate, yκ_intermediate, xlabel="z [μm]", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized coupling coefficient κ(z)")
-        p4 = plot(xΔ_intermediate, yΔ_intermediate, xlabel="z [μm]", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized Δ(z)")
+        p3 = plot(xκ_intermediate, yκ_intermediate, xlabel="z [μm]", ylabel="κ(z)", seriestype=:scatter, linestyle=:dot, marker=:circle, legend=:outertop, color=:lightblue, label="Optimized coupling coefficient κ(z)")
+        plot!(LinRange(0, L, 100), y_interp_κ, label="Interpolated κ(z)", seriestype=:line, linestyle=:solid, color=:lightblue)
+        p4 = plot(xΔ_intermediate, yΔ_intermediate, xlabel="z [μm]", ylabel="Δ(z)", seriestype=:scatter, linestyle=:dot, marker=:circle, legend=:outertop, color=:orange, label="Optimized Δ(z)")
+        plot!(LinRange(0, L, 100), y_interp_Δ, label="Interpolated Δ(z)", seriestype=:line, linestyle=:solid, color=:orange)
         p5 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         p6 = plot(objective_function_values_diff_to_phase_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to phase target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         # p7 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="NOT INCLUDED ATM!!!! : Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
-        # p8 = plot(δ_rad_over_um, angle.(r), label="Original", title="n_sample_p = $(length(angle.(r))), Threshold = 2.5", xlabel="Index", ylabel="Value")
-        # plot!(δ_rad_over_um, eliminate_jumps(angle.(r)), label="Eliminated Jumps")
+        # p8 = plot(δ_rad_over_um, angle.(t), label="Original", title="n_sample_p = $(length(angle.(r))), Threshold = 2.5", xlabel="Index", ylabel="Value")
+        # plot!(δ_rad_over_um, eliminate_jumps(angle.(t)), label="Eliminated Jumps")
         # plot!(δ_rad_over_um, unwrapped_phase_reflection, label="Built in Julia Unwrap")
 
         # print parabola fit params 
@@ -636,12 +631,10 @@ function objective_transmission(u, p) # u = vec_0 befor x0
     # p0 = [3, 0.0, 0.0, 0.0]
     p0 = [3, 0.0, 0.0]
 
-
     # lower_p_bounds = [-Inf, 0, -Inf, -1]
     # upper_p_bounds = [Inf, 0, Inf, 1]
     lower_p_bounds = [1, -Inf, -Inf]
     upper_p_bounds = [Inf, Inf, Inf]
-
 
     # Perform the fit
     fit = curve_fit(tilted_parabola_model, sampled_x, sampled_y, p0, lower = lower_p_bounds, upper = upper_p_bounds)
@@ -686,7 +679,7 @@ function objective_transmission(u, p) # u = vec_0 befor x0
     
     # Plot intermediate steps of the optimization
     # if i % 1000 == 0
-    if i % 1000 == 0 || (1 <= i <= 50)
+    if i % 1000 == 0 || (1 <= i <= 10)
 
         # println("Maximum consecutive difference angle.(t): ", max_consecutive_difference(angle.(t)))  
         # println("Maximum consecutive difference unwrap(angle.(t)): ", max_consecutive_difference(unwrap(angle.(t))))
@@ -703,14 +696,16 @@ function objective_transmission(u, p) # u = vec_0 befor x0
 
         # print individual plots
         p1 = plot(δ_rad_over_um, abs2.(t) .- amplitude_target, label="Difference", legend=:outertop, title="CorruWaveOptim (BBO)  - Iter $i - Optim on transmission", xlabel="detuning param. δ [rad/μm]", ylabel="Amplitude")
-        plot!(δ_rad_over_um, abs2.(eval_transmission(vec_0, p)[1]), label="Initial transmission", color=:lightblue, alpha=0.5, linewidth=2)
         plot!(δ_rad_over_um, abs2.(t), label="current transmission", marker=:diamond, linestyle=:dot)
         plot!(δ_rad_over_um, amplitude_target, label="amp target transmission", marker=:circle, linestyle=:dash)
+        plot!(δ_rad_over_um, abs2.(eval_transmission(vec_0, p)[1]), label="Initial transmission", color=:lightblue, alpha=0.5, linewidth=2)
         p2 = plot(δ_rad_over_um, unwrapped_phase_transmission .- fitted_phase_target, label="Difference", legend=:outertop, xlabel="detuning param. δ [rad/μm]", ylabel="Phase")
         plot!(δ_rad_over_um, unwrapped_phase_transmission, label="current transmission", marker=:diamond, linestyle=:dot)
         plot!(δ_rad_over_um, fitted_phase_target, label="phase target transmission", marker=:circle, linestyle=:dash)
-        p3 = plot(xκ_intermediate, yκ_intermediate, xlabel="z [μm]", ylabel="κ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized coupling coefficient κ(z)")
-        p4 = plot(xΔ_intermediate, yΔ_intermediate, xlabel="z [μm]", ylabel="Δ(z)", marker=:cross, linestyle=:dot, legend=:outertop, label="Optimized Δ(z)")
+        p3 = plot(xκ_intermediate, yκ_intermediate, xlabel="z [μm]", ylabel="κ(z)", seriestype=:scatter, linestyle=:dot, marker=:circle, legend=:outertop, color=:lightblue, label="Optimized coupling coefficient κ(z)")
+        plot!(LinRange(0, L, 100), y_interp_κ, label="Interpolated κ(z)", seriestype=:line, linestyle=:solid, color=:lightblue)
+        p4 = plot(xΔ_intermediate, yΔ_intermediate, xlabel="z [μm]", ylabel="Δ(z)", seriestype=:scatter, linestyle=:dot, marker=:circle, legend=:outertop, color=:orange, label="Optimized Δ(z)")
+        plot!(LinRange(0, L, 100), y_interp_Δ, label="Interpolated Δ(z)", seriestype=:line, linestyle=:solid, color=:orange)
         p5 = plot(objective_function_values_diff_to_amplitude_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to amp target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         p6 = plot(objective_function_values_diff_to_phase_target, xlabel="Iteration", ylabel="cost", title="Cost function: difference to phase target", legend=false, marker=:circle, markersize=1, linestyle=:dot)
         # p7 = plot(objective_function_values_smoothness_condition, xlabel="Iteration", ylabel="cost", title="NOT INCLUDED ATM!!!! : Cost function: smoothness condition", legend=false, marker=:circle, markersize=1, linestyle=:dot)
@@ -1005,12 +1000,12 @@ display(h)
 # Plot actual points we are optimizing on into the results to avoid interpolation errors
 # Plotting κ - Coupling coefficient as function of the position  
 h = plot(0:0.05:L, κ_interp(0:0.05:L), xlabel="z [μm]", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Optimized κ(z)")
-plot!(vec_κ[1:npts], vec_κ[npts+1:end], xlabel="z [μm]", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Initial guess")
+plot!(sort(vec_κ[1:npts]), vec_κ[npts+1:end], xlabel="z [μm]", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Initial guess")
 display(h)
 
 # Plotting Δ 
 h = plot(0:0.05:L, Δ_interp(0:0.05:L), xlabel="z [μm]", ylabel="Δ(z)", marker=:cross, linestyle=:dot, label="Optimized Δ(z)")
-plot!(vec_Δ[1:npts], vec_Δ[npts+1:end], xlabel="z [μm]", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Initial guess")
+plot!(sort(vec_Δ[1:npts]), vec_Δ[npts+1:end], xlabel="z [μm]", ylabel="κ(z)", marker=:cross, linestyle=:dot, label="Initial guess")
 display(h)
 
 # Plotting heatmap over z and δ for phase and amplitude of mode A and B (reflection and transmission)
