@@ -7,7 +7,7 @@ using ImageFiltering
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value/V6_with_symmetric_Delta_around_0_and_correct_amp_target" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value/V8_validate_influence of_loaded_knots_now_optimize_on_kappa_and_delta_with_symmetric_Delta_around_0_and_correct_amp_target_longer" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics"
 
@@ -26,13 +26,13 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 300 # seconds
+const max_time_optim = 500 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 
 # Load the optimization parameters
-load_optimization_parameters = false
-csv_file_path_optimized_corrugation_parameters = raw"D:\Documents\CFEL\Masterthesis\Local Code\Plots\optimization intermediat steps\130824_transmission_quadratic_phase_perfect_transmission\results_optimized_parameters.csv"
+load_optimization_parameters = true
+csv_file_path_optimized_corrugation_parameters = raw"\\?\D:\Documents\CFEL\Masterthesis\Local Code\Plots\optimization intermediat steps\141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value\V6_with_symmetric_Delta_around_0_and_correct_amp_target_longer\results_optimized_parameters.csv"
 
 # Conversion to SI units
 c_m_s = 2.99792458e8 # Speed of light in vacuum [m/s]
@@ -115,15 +115,15 @@ y_cropped_manually_dB[end-outermost_part_index-1:end] = y_sech2_dB[end-outermost
 # This is the filter that we will use to attenuate the soliton pulse - linear scale - checked with Thibault
 filter_lin_scale = 10.0.^(-(y_sech2_dB .- y_cropped_manually_dB)/10)
 plt6 = plot(δ_rad_over_um,  y_sech2, label="Input Soliton", legend_background_color=:transparent, xlabel="detuning param. δ [rad/μm]", ylabel="Power", legend=:topright)
-plot!(δ_rad_over_um, filter, label="Filter")
-plot!(δ_rad_over_um, y_sech2 .* filter, label="Target output Soliton") 
+plot!(δ_rad_over_um, filter_lin_scale, label="Filter")
+plot!(δ_rad_over_um, y_sech2 .* filter_lin_scale, label="Target output Soliton") 
 display(plt6)
 
 # This is the filter that we will use to attenuate the soliton pulse - log10 scale - checked with Thibault
 filter_log_scale = 10 .* log.(filter_lin_scale)
-plt7 = plot(δ_rad_over_um,  10 .* log.(y_sech2), label="Input Soliton", legend_background_color=:transparent, xlabel="detuning param. δ [rad/μm]", ylabel="Power [dBm]", legend=:topright)
+plt7 = plot(δ_rad_over_um, y_sech2_dB, label="Input Soliton", legend_background_color=:transparent, xlabel="detuning param. δ [rad/μm]", ylabel="Power [dBm]", legend=:topright)
 plot!(δ_rad_over_um, filter_log_scale, label="Filter log10 scale")
-plot!(δ_rad_over_um, 10 .* log.(y_sech2 .* filter), label="Target output Soliton") 
+plot!(δ_rad_over_um, 10 .* log.(y_sech2 .* filter_lin_scale), label="Target output Soliton") 
 display(plt7)
 ################################################################################################################
 
@@ -237,21 +237,30 @@ function max_consecutive_difference(arr::AbstractVector)
     return maximum(abs.(differences))
 end
 
+# function extract_Δ_and_κ(path::String)
+#     # Read the CSV file into a DataFrame
+#     df = CSV.read(path, DataFrame)
+    
+#     # Extract the two columns
+#     optimized_coupling_coefficient_vec = [[], []]
+#     optimized_detuning_vec = [[], []]
+#     optimized_coupling_coefficient_vec[1] = df.optimized_coupling_coefficient_x
+#     optimized_coupling_coefficient_vec[2] = df.optimized_coupling_coefficient_y
+#     optimized_detuning_vec[1] = df.optimized_detuning_x
+#     optimized_detuning_vec[2] = df.optimized_detuning_y
+    
+#     return optimized_coupling_coefficient_vec, optimized_detuning_vec
+# end
+
 function extract_Δ_and_κ(path::String)
     # Read the CSV file into a DataFrame
     df = CSV.read(path, DataFrame)
-    
-    # Extract the two columns
-    optimized_coupling_coefficient_vec = [[], []]
-    optimized_detuning_vec = [[], []]
-    optimized_coupling_coefficient_vec[1] = df.optimized_coupling_coefficient_x
-    optimized_coupling_coefficient_vec[2] = df.optimized_coupling_coefficient_y
-    optimized_detuning_vec[1] = df.optimized_detuning_x
-    optimized_detuning_vec[2] = df.optimized_detuning_y
-    
-    return optimized_coupling_coefficient_vec, optimized_detuning_vec
-end
 
+    optimized_vec_κ = vcat(df.optimized_coupling_coefficient_x, df.optimized_coupling_coefficient_y)
+    optimized_vec_Δ = vcat(df.optimized_detuning_x, df.optimized_detuning_y)
+
+    return optimized_vec_κ, optimized_vec_Δ
+end
 
 function eval_reflection(u, p) # u = x0 = vec_0 
 
@@ -642,7 +651,8 @@ function objective_transmission(u, p) # u = vec_0 befor x0
     
     
     # Plot intermediate steps of the optimization
-    if i % 1000 == 0
+    # if i % 1000 == 0
+    if i % 1000 == 0 || (1 <= i <= 50)
 
         # println("Maximum consecutive difference angle.(t): ", max_consecutive_difference(angle.(t)))  
         # println("Maximum consecutive difference unwrap(angle.(t)): ", max_consecutive_difference(unwrap(angle.(t))))
@@ -774,17 +784,28 @@ end
 
 # Initial guess for corrugation profile for κ and Δ 
 if load_optimization_parameters
-    # Call the function to get the data
-    vec_κ, vec_Δ = extract_Δ_and_κ(csv_file_path_optimized_corrugation_parameters)
-    println("Loaded optimized coupling coefficient and detuning from path:")
-    println(csv_file_path_optimized_corrugation_parameters)
-    plt = plot(vec_κ[1], vec_κ[2], label="optimized_coupling_coefficient", xlabel="z [μm]", ylabel="Values", title="Plot preloaded seed of κ and Δ", seriestype=:scatter, linestyle=:dot, marker=:circle)
-    plot!(vec_Δ[1], vec_Δ[2], label="optimized_detuning", seriestype=:scatter, linestyle=:dot, marker=:circle)
-    display(plt)
-    vec_0 = vcat(vec_κ, vec_Δ)
-
-    optimized_coupling_coefficient = vec_κ
-    optimized_detuning = vec_Δ 
+     # Call the function to get the data
+     vec_κ, vec_Δ = extract_Δ_and_κ(csv_file_path_optimized_corrugation_parameters)
+     println("Loaded optimized coupling coefficient and detuning from path:")
+     println(csv_file_path_optimized_corrugation_parameters)
+     
+     # Define the color for the plots
+     color_κ = :lightblue
+     color_Δ = :orange
+     
+     # Plot the optimized coupling coefficient
+     plt = plot(vec_κ[1:npts], vec_κ[npts+1:2*npts], label="optimized_coupling_coefficient", xlabel="z [μm]", ylabel="Values", title="Plot preloaded seed of κ and Δ", seriestype=:scatter, linestyle=:dot, marker=:circle, color=color_κ)
+     plot!(vec_κ[1:npts], vec_κ[npts+1:2*npts], label="", seriestype=:line, linestyle=:solid, color=color_κ)
+     
+     # Plot the optimized detuning with scatter and line
+     plot!(vec_Δ[1:npts], vec_Δ[npts+1:2*npts], label="optimized_detuning", seriestype=:scatter, linestyle=:dot, marker=:circle, color=color_Δ)
+     plot!(vec_Δ[1:npts], vec_Δ[npts+1:2*npts], label="", seriestype=:line, linestyle=:solid, color=color_Δ)
+     
+     display(plt)
+     vec_0 = vcat(vec_κ, vec_Δ)
+ 
+     optimized_coupling_coefficient = vec_κ
+     optimized_detuning = vec_Δ 
 else
     # The optimization variable(s) - Initial values for κ and Δ if not loaded from file
     # xκ = 0.5 * ones(npts)
@@ -843,17 +864,17 @@ ub[1:npts] .= L
 lb[npts+1:2*npts] .= 0.0
 ub[npts+1:2*npts] .= 1.0
 # Bounds for xΔ
-# lb[2*npts+1:3*npts] .= 0.0
-# ub[2*npts+1:3*npts] .= L
+lb[2*npts+1:3*npts] .= 0.0
+ub[2*npts+1:3*npts] .= L
 # Fixing bounds for xΔ to be equidistantly spaced in the range of 0 to L
-lb[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
-ub[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
+# lb[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
+# ub[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
 # Bounds for yΔ
-# lb[3*npts+1:end] .= -30.0
-# ub[3*npts+1:end] .= 30.0
+lb[3*npts+1:end] .= -5.0
+ub[3*npts+1:end] .= 5.0
 # Fixing bounds for yΔ follow a linear function - corresponding to a linear chirp in the corrugation - needs to be symmetric around 0 
-lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
-ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
+# lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
+# ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
 # Clamping the x values for the first and last value in xΔ and xκ to 0 and L 
 lb[1] = 0.0
 ub[1] = 0.0
