@@ -7,7 +7,7 @@ using ImageFiltering
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value/V5_with_symmetric_Delta_around_0_and_equidistant_grid_and_lower_Kappa_and_new_amp_target_attenuation_of_transmission_normalized" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value/V6_with_symmetric_Delta_around_0_and_correct_amp_target" #Bragg_mirror_reflection_optim_second_run_2000s_Laptop #130824_V2_transmission_quadratic_phase_perfect_transmission # transmission_quadratic_phase_perfect_transmission_closer_seed
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics"
 
@@ -26,7 +26,7 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 500 # seconds
+const max_time_optim = 300 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 
@@ -89,13 +89,13 @@ function sech2_dB(x, x0, fwhm, amplitude)
 end
 
 # Calculate the soliton pulse for these x values
-y_sech2 = sech2_dB(ω_in, 1.90419764e14, 4.30812004e12, 2.27482868e-02) #.+ abs(minimum(sech2_dB(ω_in, 1.90419764e14, 4.30812004e12, 2.27482868e-02)))
-# y_sech2 = sech2(ω_in, 1.90419764e14, 4.30812004e12, 2.27482868e-02)
-y_cropped_manually_dB = copy(y_sech2)
+y_sech2 = sech2(ω_in, 1.90419764e14, 4.30812004e12, 2.27482868e-02) #.+ abs(minimum(sech2_dB(ω_in, 1.90419764e14, 4.30812004e12, 2.27482868e-02)))
+y_sech2_dB = sech2_dB(ω_in, 1.90419764e14, 4.30812004e12, 2.27482868e-02)
+y_cropped_manually_dB = copy(y_sech2_dB)
 
 # Define the threshold
 max_dB_reduction = 10
-threshold = maximum(y_sech2) - max_dB_reduction
+threshold = maximum(y_sech2_dB) - max_dB_reduction
 
 # Use boolean indexing to set all values above the threshold
 y_cropped_manually_dB[y_cropped_manually_dB .> threshold] .= threshold
@@ -109,45 +109,22 @@ y_cropped_manually_dB = imfilter(y_cropped_manually_dB, window)
 
 # Restore the outermost 10% of the values
 outermost_part_index = Int(round(length(y_cropped_manually_dB) * 0.1))
-y_cropped_manually_dB[1:outermost_part_index] = y_sech2[1:outermost_part_index]
-y_cropped_manually_dB[end-outermost_part_index-1:end] = y_sech2[end-outermost_part_index-1:end]
+y_cropped_manually_dB[1:outermost_part_index] = y_sech2_dB[1:outermost_part_index]
+y_cropped_manually_dB[end-outermost_part_index-1:end] = y_sech2_dB[end-outermost_part_index-1:end]
 
-# # Normalize the pulse to the range [0, 1]
-# y_cropped_manually_dB = (y_cropped_manually_dB .- minimum(y_sech2)) ./ (maximum(y_sech2) - minimum(y_sech2))
-# y_sech2 = (y_sech2 .- minimum(y_sech2)) ./ (maximum(y_sech2) - minimum(y_sech2))
+# This is the filter that we will use to attenuate the soliton pulse - linear scale - checked with Thibault
+filter_lin_scale = 10.0.^(-(y_sech2_dB .- y_cropped_manually_dB)/10)
+plt6 = plot(δ_rad_over_um,  y_sech2, label="Input Soliton", legend_background_color=:transparent, xlabel="detuning param. δ [rad/μm]", ylabel="Power", legend=:topright)
+plot!(δ_rad_over_um, filter, label="Filter")
+plot!(δ_rad_over_um, y_sech2 .* filter, label="Target output Soliton") 
+display(plt6)
 
-# # Plot the soliton pulse in dB scale - on the original freq values
-# plt1 = plot(ω_in, y_sech2, label="Soliton Pulse",xlabel="ω/2π [THz]",ylabel="Power[dBm] - normalized" , legend=:topright)
-# plot!(ω_in, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
-# plot!(ω_in, y_sech2 .- y_cropped_manually_dB, label="Difference")
-# plot!(ω_in, -(y_sech2 .- y_cropped_manually_dB) .+ maximum(y_sech2 .- y_cropped_manually_dB) , label="negative Difference (filter caracteristics)")
-# display(plt1)
-
-# # Plot the soliton pulse in dB scale over arbitrary freq values
-# plt2 = plot(δ₀, y_sech2, label="Soliton Pulse",xlabel="detuning param. δ",ylabel="Power[dBm] - normalized" , legend=:topright)
-# plot!(δ₀, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
-# plot!(δ₀, y_sech2 .- y_cropped_manually_dB, label="Difference (filter caracteristics)")
-# plot!(δ₀, -(y_sech2 .- y_cropped_manually_dB) .+ maximum(y_sech2 .- y_cropped_manually_dB) , label="negative Difference (filter caracteristics)")
-# display(plt2)
-
-# # Plot the soliton pulse in dB scale over real detuning values in 
-# plt3 = plot(δ_rad_over_um, y_sech2, legend_background_color=:transparent, label="Soliton Pulse",xlabel="detuning param. δ [rad/μm]",ylabel="Power[dBm] - normalized" , legend=:topright) #, yscale=:log10
-# plot!(δ_rad_over_um, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
-# plot!(δ_rad_over_um, y_sech2 .- y_cropped_manually_dB, label="Difference")
-# plot!(δ_rad_over_um, -(y_sech2 .- y_cropped_manually_dB) .+ maximum(y_sech2 .- y_cropped_manually_dB) , label="negative Difference (filter caracteristics)")
-# display(plt3)
-
-# Plot the soliton pulse in dB scale over real detuning values with log10 y-axis
-plt4 = plot(δ_rad_over_um, y_sech2 .- y_cropped_manually_dB, label="Difference", legend_background_color=:transparent, xlabel="detuning param. δ [rad/μm]", ylabel="Power[dBm]", legend=:topright)
-# plot!(δ_rad_over_um, y_cropped_manually_dB, label="Smoothed Cropped Soliton")
-# plot!(δ_rad_over_um, y_sech2 .- y_cropped_manually_dB, label="Difference")
-plot!(δ_rad_over_um, -(y_sech2 .- y_cropped_manually_dB) , label="negative Difference")
-plot!(δ_rad_over_um, -(y_sech2 .- y_cropped_manually_dB) .+ maximum(y_sech2 .- y_cropped_manually_dB) , label="negative Difference, w. offset")
-plot!(δ_rad_over_um, (-(y_sech2 .- y_cropped_manually_dB) .+ maximum(y_sech2 .- y_cropped_manually_dB)) ./maximum(y_sech2 .- y_cropped_manually_dB), label="negative Difference, w. offset, normalized ")
-display(plt4)
-
-plt5 = plot(δ_rad_over_um, (-(y_sech2 .- y_cropped_manually_dB) .+ maximum(y_sech2 .- y_cropped_manually_dB)) ./maximum(y_sech2 .- y_cropped_manually_dB), label="negative Difference, w. offset, normalized ")
-display(plt5)
+# This is the filter that we will use to attenuate the soliton pulse - log10 scale - checked with Thibault
+filter_log_scale = 10 .* log.(filter_lin_scale)
+plt7 = plot(δ_rad_over_um,  10 .* log.(y_sech2), label="Input Soliton", legend_background_color=:transparent, xlabel="detuning param. δ [rad/μm]", ylabel="Power [dBm]", legend=:topright)
+plot!(δ_rad_over_um, filter_log_scale, label="Filter log10 scale")
+plot!(δ_rad_over_um, 10 .* log.(y_sech2 .* filter), label="Target output Soliton") 
+display(plt7)
 ################################################################################################################
 
 
@@ -174,14 +151,7 @@ u0[:, 2] .= 1.0
 # amplitude_target = (abs.(δ₀ .- 1) .< 0.5) .| (abs.(δ₀ .+ 1) .< 0.5) .| (abs.(δ₀ .+ 2.5) .< 0.5) .| (abs.(δ₀ .- 2.5) .< 0.5) # four bandgaps
 # amplitude_target = abs.(δ).^2 # Aplitude cant be > 1 as it is normalized...
 ## Flattened Soliton
-# amplitude_target = y_cropped_manually_dB
-## Difference between flattened soliton and original soliton 
-# amplitude_target = y_sech2_dB .- y_cropped_manually_dB
-## Negative difference between flattened soliton and original soliton (filter caracteristics) - Thibault pointed out error in the code
-# amplitude_target = -(y_sech2_dB .- y_cropped_manually_dB) .+ maximum(y_sech2_dB .- y_cropped_manually_dB)
-# Attenuation of the filter - normalized
-amplitude_target = (-(y_sech2 .- y_cropped_manually_dB) .+ maximum(y_sech2 .- y_cropped_manually_dB)) ./maximum(y_sech2 .- y_cropped_manually_dB)
-
+amplitude_target = filter_lin_scale
 
 ## Phase_target
 ## quadratic phase
@@ -864,11 +834,11 @@ p = δ₀
 lb = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
 ub = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
 # Bounds for xκ
-# lb[1:npts] .= 0.0
-# ub[1:npts] .= L
+lb[1:npts] .= 0.0
+ub[1:npts] .= L
 # Bounds for xκ - fixed on equidistant grid
-lb[1:npts] .= collect(LinRange(0, L, npts))
-ub[1:npts] .= collect(LinRange(0, L, npts))
+# lb[1:npts] .= collect(LinRange(0, L, npts))
+# ub[1:npts] .= collect(LinRange(0, L, npts))
 # Bounds for yκ
 lb[npts+1:2*npts] .= 0.0
 ub[npts+1:2*npts] .= 1.0
