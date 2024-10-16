@@ -7,7 +7,7 @@ using ImageFiltering
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value/V10_quadratic_interpolation_between_knots_and_fixed_linear_Deltas_linear_fixed_deltas_free_kappas" #Vtest_validate_influence of_loaded_knots_now_optimize_on_kappa_and_delta_with_symmetric_Delta_around_0_and_correct_amp_target_longer
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value/V13_without_x_degreeoffreedome_quadratic_interpolation_between_knots_and_more_closely_nearly_fixed_equidistant_linear_Deltas_linear_fixed_deltas_free_kappas" #Vtest_validate_influence of_loaded_knots_now_optimize_on_kappa_and_delta_with_symmetric_Delta_around_0_and_correct_amp_target_longer
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics"
 
@@ -26,12 +26,12 @@ now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
 # Define the maximum time for the optimization
-const max_time_optim = 500 # seconds
+const max_time_optim = 200 # seconds
 # Define the number of points in the optimization grid
 const npts = 10
 
 # Load the optimization parameters
-load_optimization_parameters = true
+load_optimization_parameters = false
 csv_file_path_optimized_corrugation_parameters = raw"\\?\D:\Documents\CFEL\Masterthesis\Local Code\Plots\optimization intermediat steps\141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value\V6_with_symmetric_Delta_around_0_and_correct_amp_target_longer\results_optimized_parameters.csv"
 
 # Conversion to SI units
@@ -884,11 +884,11 @@ p = δ₀
 lb = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
 ub = Array{Float64}(undef, 1, length(vec_κ) + length(vec_Δ))
 # Bounds for xκ
-lb[1:npts] .= 0.0
-ub[1:npts] .= L
+# lb[1:npts] .= 0.0
+# ub[1:npts] .= L
 # Bounds for xκ - fixed on equidistant grid
-# lb[1:npts] .= collect(LinRange(0, L, npts))
-# ub[1:npts] .= collect(LinRange(0, L, npts))
+lb[1:npts] .= collect(LinRange(0, L, npts))
+ub[1:npts] .= collect(LinRange(0, L, npts))
 # Bounds for xκ - leave xκ as initial values
 # lb[1:npts] .= vec_κ[1:npts]
 # ub[1:npts] .= vec_κ[1:npts]
@@ -911,11 +911,11 @@ ub[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
 # lb[3*npts+1:end] .= -5.0
 # ub[3*npts+1:end] .= 5.0
 # Fixing bounds for yΔ follow a linear function - corresponding to a linear chirp in the corrugation - needs to be symmetric around 0 
-lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
-ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
+# lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
+# ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
 # Nearly fixing bounds for yΔ follow a linear function - corresponding to a linear chirp in the corrugation - needs to be symmetric around 0 
-# lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts)) .- 0.1
-# ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts)) .+ 0.1
+lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts)) .- 0.025
+ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts)) .+ 0.025
 # Clamping the x values for the first and last value in xΔ and xκ to 0 and L 
 lb[1] = 0.0
 ub[1] = 0.0
