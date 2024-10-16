@@ -7,7 +7,7 @@ using ImageFiltering
 
 # Define the path to the folder where all plots will be saved
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/141024_2000s_optim_flat_input_to_filter_caracteristics_with_clamped_kappa_start_and_end_value/V13_without_x_degreeoffreedome_quadratic_interpolation_between_knots_and_more_closely_nearly_fixed_equidistant_linear_Deltas_linear_fixed_deltas_free_kappas" #Vtest_validate_influence of_loaded_knots_now_optimize_on_kappa_and_delta_with_symmetric_Delta_around_0_and_correct_amp_target_longer
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/161024_optim_flat_input_to_filter_caracteristics_sweep_kappas_and_cavity_length/V23_01Kappa_clenght750um_+-Delta0.025" #Vtest_validate_influence of_loaded_knots_now_optimize_on_kappa_and_delta_with_symmetric_Delta_around_0_and_correct_amp_target_longer
 # remote path
 # plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics"
 
@@ -25,8 +25,12 @@ ensure_plots_folder_exists(plots_folder_path)
 now = Dates.now()
 const timestamp = Dates.format(now, "yyyy-mm-dd_HH-MM-SS")
 
-# Define the maximum time for the optimization
-const max_time_optim = 200 # seconds
+# Define optimization parameters
+const yκ_upperbound = 0.1 # Limit on the yκ of the coupling coefficient
+const yΔ_tolerance_to_linear = 0.025 # Tolerance for the yΔ to be linear  
+const L = 750.0 # [um] # Length of the waveguide
+const max_time_optim = 3000 # seconds
+
 # Define the number of points in the optimization grid
 const npts = 10
 
@@ -62,9 +66,6 @@ const δ₀ = collect(-3:0.05:3) # Detuningparameter [rad/um] (wave number units
 
 # Range of detunings to covers in wave number units
 const δ_rad_over_um = (ω_in .- input_soliton_center_freq) .* conversion_factor_ω_to_β
-
-# Length of the waveguide
-const L = 20.0 # [um]
 
 # Define a global arrays for the objective function values 
 global objective_function_values_diff_to_amplitude_target = []
@@ -856,7 +857,7 @@ else
     # vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(25, 25, npts))) # approx no corrugation for intial guess
     # vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, 0, npts))) # approx no Kappa for intial guess
     # Fix Δs to a linear function - corresponding to a linear chirp in the corrugation. 
-    vec_Δ = vcat(collect(LinRange(0, 20, npts)), collect(LinRange(-0.5, 0.5, npts))) # linear chirp in the corrugation
+    vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(-0.5, 0.5, npts))) # linear chirp in the corrugation
     vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0.1, 0.1, npts))) # const Kappa = 1 for intial guess
     # Clamping initial first and last values for yκ to 0
     vec_κ[npts+1] = 0.0
@@ -894,7 +895,7 @@ ub[1:npts] .= collect(LinRange(0, L, npts))
 # ub[1:npts] .= vec_κ[1:npts]
 # Bounds for yκ
 lb[npts+1:2*npts] .= 0.0
-ub[npts+1:2*npts] .= 1.0
+ub[npts+1:2*npts] .= yκ_upperbound
 # Bounds for yκ - leave yκ as initial values
 # lb[npts+1:2*npts] .= vec_κ[npts+1:2*npts]
 # ub[npts+1:2*npts] .= vec_κ[npts+1:2*npts]
@@ -914,8 +915,8 @@ ub[2*npts+1:3*npts] = collect(LinRange(0, L, npts))
 # lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
 # ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts))
 # Nearly fixing bounds for yΔ follow a linear function - corresponding to a linear chirp in the corrugation - needs to be symmetric around 0 
-lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts)) .- 0.025
-ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts)) .+ 0.025
+lb[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts)) .- yΔ_tolerance_to_linear #.- 0.025
+ub[3*npts+1:end] = collect(LinRange(-0.5, 0.5, npts)) .+ yΔ_tolerance_to_linear #.+ 0.025 0.1 0.2
 # Clamping the x values for the first and last value in xΔ and xκ to 0 and L 
 lb[1] = 0.0
 ub[1] = 0.0
