@@ -1,5 +1,5 @@
 #!/bin/bash
-#SBATCH --partition=cfel
+#SBATCH --partition=maxcpu
 #SBATCH --time=010:00:00
 #SBATCH --nodes=1
 unset LD_PRELOAD

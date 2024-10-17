@@ -6,10 +6,21 @@ using ImageFiltering
 # using PhysicalConstants.CODATA2018
 
 # Define the path to the folder where all plots will be saved
+
+# Define sweep parameters
+filename = "V64_01K_L3500um_+-Delta0.2"
+const yκ_upperbound = 0.1 # Limit on the yκ of the coupling coefficient
+const yΔ_tolerance_to_linear = 0.2 # Tolerance for the yΔ to be linear  
+const L = 3500 # [um] # Length of the waveguide
+const max_time_optim = 18000 # seconds
+
 # local path
-plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/161024_optim_flat_input_to_filter_caracteristics_sweep_kappas_and_cavity_length/V23_01Kappa_clenght750um_+-Delta0.025" #Vtest_validate_influence of_loaded_knots_now_optimize_on_kappa_and_delta_with_symmetric_Delta_around_0_and_correct_amp_target_longer
+plots_folder_path = "D:/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/161024_optim_flat_input_to_filter_caracteristics_sweep_kappas_and_cavity_length" #Vtest_validate_influence of_loaded_knots_now_optimize_on_kappa_and_delta_with_symmetric_Delta_around_0_and_correct_amp_target_longer
+plots_folder_path = joinpath(plots_folder_path, filename)
+# Define the folder path
 # remote path
-# plots_folder_path = "/home/schreibj/Documents/corugated_waveguide_simulation/D/Documents/CFEL/Masterthesis/Local Code/Plots/optimization intermediat steps/111024_3000s_optim_flat_input_to_filter_caracteristics"
+# plots_folder_path = "/home/schreibj/Documents/maxwell_output/optimization intermediat steps/171024_maxwell_optim_flat_input_to_filter_caracteristics_sweep_kappas_and_cavity_length"
+# plots_folder_path = joinpath(plots_folder_path, filename)
 
 # Function to ensure the plots folder exists, creates it if it doesn't
 function ensure_plots_folder_exists(path)
@@ -858,7 +869,7 @@ else
     # vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0, 0, npts))) # approx no Kappa for intial guess
     # Fix Δs to a linear function - corresponding to a linear chirp in the corrugation. 
     vec_Δ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(-0.5, 0.5, npts))) # linear chirp in the corrugation
-    vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0.1, 0.1, npts))) # const Kappa = 1 for intial guess
+    vec_κ = vcat(collect(LinRange(0, L, npts)), collect(LinRange(0.5 * yκ_upperbound , 0.5 * yκ_upperbound, npts))) # const Kappa = 1 for intial guess
     # Clamping initial first and last values for yκ to 0
     vec_κ[npts+1] = 0.0
     vec_κ[end] = 0.0
@@ -1064,6 +1075,9 @@ script_content = read(script_filename, String)
 last_value_diff_to_amplitude_target = objective_function_values_diff_to_amplitude_target[end]
 last_value_diff_to_phase_target = objective_function_values_diff_to_phase_target[end]
 # last_value_smoothness_condition = objective_function_values_smoothness_condition[end]
+
+println()
+println("The sweep parameters: yκ_upperbound: $yκ_upperbound, yΔ_tolerance_to_linear: $yΔ_tolerance_to_linear, L: $L, max_time_optim: $max_time_optim")
 println()
 println("Last value of objective_function_values_diff_to_amplitude_target: $last_value_diff_to_amplitude_target\n")
 println("Last value of objective_function_values_diff_to_phase_target: $last_value_diff_to_phase_target\n")
@@ -1075,11 +1089,11 @@ output_filename = joinpath(plots_folder_path, "script_and_last_values.txt")
 open(output_filename, "w") do file
     # Write the script content
     write(file, script_content)
-    
+    write(file, "\nThe sweep parameters: yκ_upperbound: $yκ_upperbound, yΔ_tolerance_to_linear: $yΔ_tolerance_to_linear, L: $L, max_time_optim: $max_time_optim\n")
     # Append the last values of the arrays
     write(file, "\n\n# Last values of the arrays\n")
-    write(file, "Last value of objective_function_values_diff_to_amplitude_target: $last_value_diff_to_amplitude_target\n")
-    write(file, "Last value of objective_function_values_diff_to_phase_target: $last_value_diff_to_phase_target\n")
+    write(file, "\nLast value of objective_function_values_diff_to_amplitude_target: $last_value_diff_to_amplitude_target\n")
+    write(file, "\nLast value of objective_function_values_diff_to_phase_target: $last_value_diff_to_phase_target\n")
     # write(file, "Last value of objective_function_values_smoothness_condition: $last_value_smoothness_condition\n")
 end
 
